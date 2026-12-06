@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Crown, LayoutDashboard, LogIn, LogOut, Menu, Plug, Shield, Sparkles, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { supabase } from "@/integrations/supabase/client";
+import { signOut as firebaseSignOut } from "firebase/auth";
+import { browserAuth } from "@/lib/firebase/browser";
 import { BrandLogo } from "@/components/BrandLogo";
 
 type Props = { email?: string; status: string; isAdmin: boolean; premium?: boolean; signedIn?: boolean };
@@ -13,7 +14,7 @@ export function AppMenu({ email, status, isAdmin, premium = true, signedIn = tru
   const qc = useQueryClient();
   const signOut = async () => {
     await qc.cancelQueries(); qc.clear();
-    await supabase.auth.signOut();
+    await firebaseSignOut(browserAuth());
     void nav({ to: "/auth", replace: true });
   };
   const items = [

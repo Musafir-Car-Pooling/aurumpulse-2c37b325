@@ -34,3 +34,10 @@
 - [x] Keep confirmed XAUUSD, EURUSD, GBPUSD, USDJPY, USDCHF; remove BTCUSD/USTEC from active feeds and bridge.
 - [x] Test saved selection and automatic queue; deliver Bridge v18 with synchronized app download.
 - [ ] Compile Bridge v18 and verify real selected-pair execution on MT5 demo — MetaEditor/broker terminal unavailable and connected user's MT5 is offline; all five markets are closed on Saturday.
+
+## Independent Firebase / Netlify migration
+- [ ] Connect new Firebase Authentication and Firestore project securely.
+- [ ] Move saved scans, selected-market auto queue and MT5 key/poll/report operations to Firestore transactions.
+- [ ] Replace managed scanner with a Netlify scheduled function and document deployment settings.
+- [ ] Verify Firebase sign-in, saved selection and bridge protocol without placing live trades.
+- [ ] Verify deployed Netlify and MT5 execution — requires redeployment and a broker terminal.

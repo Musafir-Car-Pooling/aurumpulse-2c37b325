@@ -37,7 +37,7 @@ function Index() {
   const free = premium === false;
   const user = free ? null : auth.user, ready = auth.ready && premium !== null;
   const signedIn = !!auth.user;
-  const run = free ? runFree : runPaid, readBoard = free ? readFree : readPaid;
+  const run = signedIn ? runPaid : runFree, readBoard = signedIn ? readPaid : readFree;
   const [access,setAccess] = useState<Awaited<ReturnType<typeof getMyAccess>> | null>(null);
   useEffect(() => { if (!auth.user) { setAccess(null); return; } readAccess().then(setAccess).catch(() => setAccess(null)); },[auth.user,readAccess]);
   const allowed = free || access?.state.kind === 'trial' || access?.state.kind === 'premium';

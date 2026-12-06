@@ -1,14 +1,11 @@
-import { useEffect, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
-
+import { useEffect, useMemo, useState } from "react";
+import { onIdTokenChanged } from "firebase/auth";
+import { browserAuth } from "@/lib/firebase/browser";
+import type { User } from "firebase/auth";
 export function useAuth() {
-  const [session, setSession] = useState<Session | null>(null);
+  const [firebaseUser, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); setReady(true); });
-    void supabase.auth.getSession().then(({ data: d }) => { setSession(d.session); setReady(true); });
-    return () => data.subscription.unsubscribe();
-  }, []);
-  return { session, user: session?.user ?? null, ready };
+  useEffect(() => onIdTokenChanged(browserAuth(), u => { setUser(u); setReady(true); }), []);
+  const user = useMemo(() => firebaseUser ? { id: firebaseUser.uid, email: firebaseUser.email } : null, [firebaseUser]);
+  return { user, ready };
 }

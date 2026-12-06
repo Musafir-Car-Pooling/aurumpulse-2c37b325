@@ -2,7 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
+import { verifyPasswordResetCode, confirmPasswordReset } from "firebase/auth";
+import { browserAuth } from "@/lib/firebase/browser";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Eye, EyeOff, Lock } from "lucide-react";
 
@@ -22,27 +23,21 @@ function ResetPasswordPage() {
   const [recovery, setRecovery] = useState<boolean | null>(null);
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
+  const [code, setCode] = useState("");
   const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    // Recovery links arrive with type=recovery in the URL hash.
-    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    if (hash.get("type") === "recovery") { setRecovery(true); return; }
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setRecovery(true);
-    });
-    void supabase.auth.getSession().then(({ data: d }) => {
-      setRecovery((r) => r ?? Boolean(d.session));
-    });
-    return () => data.subscription.unsubscribe();
+    const actionCode = new URLSearchParams(window.location.search).get("oobCode") ?? "";
+    if (!actionCode) { setRecovery(false); return; }
+    setCode(actionCode);
+    void verifyPasswordResetCode(browserAuth(), actionCode).then(() => setRecovery(true)).catch(() => setRecovery(false));
   }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setMsg("");
-    const { error } = await supabase.auth.updateUser({ password });
-    setBusy(false);
-    if (error) setMsg(/weak|easy to guess|pwned/i.test(error.message) ? "This password is too common. Use a stronger one (8+ characters with letters, numbers and a symbol)." : error.message);
-    else { setMsg("Password updated! Taking you to your signals…"); setTimeout(() => void nav({ to: "/" }), 1200); }
+    try { await confirmPasswordReset(browserAuth(), code, password); setMsg("Password updated! Taking you to sign in…"); setTimeout(() => void nav({ to: "/auth" }), 1200); }
+    catch { setMsg("This reset link has expired, or the password is too weak. Request a new link and use 8+ characters."); }
+    finally { setBusy(false); }
   };
 
   return <main className="relative flex min-h-screen flex-col overflow-hidden bg-background px-6 pb-8 pt-12 text-foreground">

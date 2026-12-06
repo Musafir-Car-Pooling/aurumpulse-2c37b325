@@ -3,8 +3,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithPopup, GoogleAuthProvider } from "firebase/auth";
+import { browserAuth } from "@/lib/firebase/browser";
+import { getMyAccess } from "@/lib/billing.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { BrandLogo } from "@/components/BrandLogo";
 import { getPremiumMode } from "@/lib/public.functions";
@@ -31,27 +32,31 @@ function AuthPage() {
   const readMode = useServerFn(getPremiumMode);
   const [premium, setPremium] = useState(true);
   useEffect(() => { readMode().then(m => setPremium(m.premium)).catch(() => setPremium(true)); }, [readMode]);
-  useEffect(() => { if (ready && user) void nav({ to: user.email?.toLowerCase() === "pp@gmail.com" ? "/admin" : "/" }); }, [ready, user, nav]);
+  const readAccess = useServerFn(getMyAccess);
+  useEffect(() => { if (ready && user) void readAccess().then(a => nav({ to: a.isAdmin ? "/admin" : "/" })).catch(() => nav({ to: "/" })); }, [ready, user, nav, readAccess]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setMsg("");
-    const { error } = mode === "up"
-      ? await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
-      : await supabase.auth.signInWithPassword({ email, password });
-    setBusy(false);
-    if (error) setMsg(/weak|easy to guess|pwned/i.test(error.message) ? "This password is too common. Use a stronger one (8+ characters with letters, numbers and a symbol)." : /already registered/i.test(error.message) ? "This email already has an account — tap Sign in below." : /not confirmed/i.test(error.message) ? "Please confirm your email first (check inbox/spam), then sign in." : error.message);
-    else if (mode === "up") setMsg("Check your email to confirm your account, then sign in.");
+    try {
+      if (mode === "up") {
+        const result = await createUserWithEmailAndPassword(browserAuth(), email, password);
+        await sendEmailVerification(result.user).catch(() => {});
+      } else await signInWithEmailAndPassword(browserAuth(), email, password);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      setMsg(code === "auth/email-already-in-use" ? "This email already has an account — tap Sign in below." : code === "auth/invalid-credential" ? "Email or password is incorrect." : code === "auth/operation-not-allowed" ? "Email sign-in is not enabled for this Firebase project." : code === "auth/too-many-requests" ? "Too many attempts. Please try again later." : "Could not sign in. Check your details and connection.");
+    } finally { setBusy(false); }
   };
   const forgot = async () => {
     if (!email) { setMsg("Enter your email address above first, then tap Forgot password."); return; }
     setBusy(true); setMsg("");
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
-    setBusy(false);
-    setMsg(error ? error.message : "Password reset link sent — check your email (inbox/spam).");
+    try { await sendPasswordResetEmail(browserAuth(), email); setMsg("If this email has an account, a reset link has been sent. Check your inbox/spam."); }
+    catch { setMsg("Could not send the reset email. Please try again."); }
+    finally { setBusy(false); }
   };
   const google = async () => {
-    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-    if (r.error) setMsg("Google sign-in failed. Try again.");
+    try { await signInWithPopup(browserAuth(), new GoogleAuthProvider()); }
+    catch { setMsg("Google sign-in is unavailable. Use email, or enable Google and this site's domain in Firebase Authentication."); }
   };
 
   return <main className="relative flex min-h-screen flex-col overflow-hidden bg-background px-6 pb-8 pt-12 text-foreground">
@@ -83,7 +88,7 @@ function AuthPage() {
       <div className="mt-10 grid grid-cols-3 gap-2 text-center text-xs text-muted-foreground">
         <div><ShieldCheck className="mx-auto mb-1 h-5 w-5 text-gold" />Secure</div>
         <div><Zap className="mx-auto mb-1 h-5 w-5 text-gold" />Real-time</div>
-        <div><TrendingUp className="mx-auto mb-1 h-5 w-5 text-gold" />5 markets</div>
+        <div><TrendingUp className="mx-auto mb-1 h-5 w-5 text-gold" />6 markets</div>
       </div>
     </div>
   </main>;

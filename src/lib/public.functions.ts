@@ -1,55 +1,22 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import type { Database } from "@/integrations/supabase/types";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { marketIds } from "./markets";
-import { scanMarket } from "./market-data";
-
-function publicClient() {
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
-  return createClient<Database>(process.env["SUPABASE_URL"]!, key, {
-    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    global: { fetch: (input, init) => {
-      const h = new Headers(init?.headers);
-      if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`) h.delete("Authorization");
-      h.set("apikey", key);
-      return fetch(input, { ...init, headers: h });
-    } },
-  });
-}
-
-async function premiumOn() {
-  // Premium/trial module removed: the app is free for everyone.
-  return false;
-}
-
-export const getPremiumMode = createServerFn({ method: "GET" }).handler(async () => ({ premium: await premiumOn() }));
-
+import { requireFirebaseAuth } from "./firebase/middleware";
+export const getPremiumMode = createServerFn({ method: "GET" }).handler(async () => ({ premium: false }));
 export const getFreeSignal = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => z.object({ market: z.enum(["XAUUSD","EURUSD","GBPUSD","USDJPY","USDCHF","BTCUSD"]) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ market: z.enum(["XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "BTCUSD"]) }).parse(input))
   .handler(async ({ data }) => {
-    if (await premiumOn()) throw new Error("PREMIUM_REQUIRED");
+    const { scanMarket } = await import("./market-data");
+    // Public Signal Now does not write privileged data or enqueue orders.
     return scanMarket(data.market);
   });
-
 export const getFreeBoard = createServerFn({ method: "GET" }).handler(async () => {
-  const db = publicClient();
-  const [scans, alerts] = await Promise.all([
-    db.from("market_scans").select("market,result,status,scanned_at,error").in("market", marketIds),
-    db.from("signal_alerts").select("id,market,direction,result,created_at,valid_until").in("market", marketIds).order("created_at", { ascending: false }).limit(30),
-  ]);
-  if (scans.error) throw scans.error;
-  if (alerts.error) throw alerts.error;
-  return { scans: scans.data, alerts: alerts.data };
+  const { Firestore } = await import("./firebase/firestore.server");
+  const { board } = await import("./firebase/trading.server");
+  return board(Firestore.fromSecret(process.env['FIREBASE_SERVICE_ACCOUNT_JSON']));
 });
-
-export const adminSetPremium = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ premium: z.boolean() }).parse(input))
-  .handler(async ({ data, context }) => {
-    const { data: rows, error } = await context.supabase.from("app_settings")
-      .update({ premium_enabled: data.premium, updated_at: new Date().toISOString() }).eq("id", 1).select("id");
-    if (error || !rows?.length) throw new Error("Not allowed");
-    return { premium: data.premium };
+export const adminSetPremium = createServerFn({ method: "POST" }).middleware([requireFirebaseAuth])
+  .inputValidator((i: unknown) => z.object({ premium: z.boolean() }).parse(i)).handler(async ({ context }) => {
+    if (!context.isAdmin) throw new Error("Not allowed");
+    throw new Error("Premium packages are disabled in this free app");
+    return { premium: false };
   });
