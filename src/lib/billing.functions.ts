@@ -2,17 +2,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireFirebaseAuth } from "./firebase/middleware";
 import type { Profile } from "./firebase/models";
-import type { Database } from "@/integrations/supabase/types";
-import { planIds, type PlanId } from "./plans";
+import { accessState, planIds, type PlanId } from "./plans";
 // Legacy payment screens remain redirect-only; no paid access or payment writes.
-type Payment = Database['public']['Tables']['payment_requests']['Row'] & { proof_url: string | null };
-type Method = Database['public']['Tables']['payment_methods']['Row'];
+type Payment = { id: string; user_id: string; email: string | null; plan: string; amount_usd: number; method: string; manual_channel: string | null; reference: string | null; status: string; created_at: string; proof_url: string | null };
+type Method = { id: string; label: string; details: string; active: boolean; sort: number };
+type Access = ReturnType<typeof accessState>;
 const planSchema = z.enum(planIds as [PlanId, ...PlanId[]]);
 const disabled = () => { throw new Error("Premium packages and payments are disabled"); };
 export const getMyAccess = createServerFn({ method: "GET" }).middleware([requireFirebaseAuth]).handler(async ({ context }) => {
   const { ensureProfile } = await import("./firebase/trading.server");
   await ensureProfile(context.db, context.userId, context.email);
-  return { state: { kind: "premium" as const, until: "2099-01-01T00:00:00.000Z", plan: null }, isAdmin: context.isAdmin, payments: [] as Payment[] };
+  return { state: { kind: "premium", until: "2099-01-01T00:00:00.000Z", plan: null } as Access, isAdmin: context.isAdmin, payments: [] as Payment[] };
 });
 export const submitManualPayment = createServerFn({ method: "POST" }).middleware([requireFirebaseAuth]).inputValidator((i: unknown) => z.object({ plan: planSchema, channel: z.string(), reference: z.string(), proofPath: z.string() }).parse(i)).handler(async () => { disabled(); return { ok: false }; });
 export const createCryptoInvoice = createServerFn({ method: "POST" }).middleware([requireFirebaseAuth]).inputValidator((i: unknown) => z.object({ plan: planSchema }).parse(i)).handler(async () => { disabled(); return { url: "" }; });

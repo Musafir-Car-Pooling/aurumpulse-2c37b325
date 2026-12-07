@@ -24,3 +24,4 @@
 - Bridge EA v4 reads live per-market signals from the key-authenticated /api/public/mt5/signal endpoint and mirrors holdDecision() in src/lib/mt5.ts; keeps EA exit logic identical to the tested app rule.
 - Keep revised bridge EA source in src/mt5 and test its portable numeric functions directly; deliver a versioned Files copy so source and downloads cannot drift.
 - Scope bridge loss-learning statistics by trading account and market/session/direction/entry trend; record observations as suspected causes and use broker candles only to confirm app signals, never to replace them.
+- Use Firebase Authentication and the Worker-safe Firestore REST client (`src/lib/firebase/firestore.server.ts`, authenticated via `FIREBASE_SERVICE_ACCOUNT_JSON`) for all user, scan, alert, and MT5 bridge operations; store user orders under `mt5_links/{userId}/trade_orders` so no composite Firestore index is required and the app runs independently on Netlify.

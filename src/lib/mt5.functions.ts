@@ -26,7 +26,7 @@ export const placeMt5Order = createServerFn({ method: "POST" }).middleware([requ
     return manualOrder(context.db, context.userId, data.market);
   });
 export const listMt5Orders = createServerFn({ method: "GET" }).middleware([requireFirebaseAuth]).handler(async ({ context }) => {
-  const rows = await context.db.list<Order>("trade_orders", { field: "user_id", value: context.userId, order: "created_at", descending: true, limit: 10 });
+  const rows = await context.db.list<Order>("trade_orders", { parent: `mt5_links/${context.userId}`, order: "created_at", descending: true, limit: 10 });
   return rows.map(({ id, market, direction, lot, source, status, ticket, price, error, created_at }) => ({ id, market, direction, lot, source, status, ticket, price, error, created_at }));
 });
 export const refreshAutoTrade = createServerFn({ method: "POST" }).middleware([requireFirebaseAuth]).handler(async ({ context }) => {
@@ -46,7 +46,7 @@ export const getBotStatus = createServerFn({ method: "GET" }).middleware([requir
   const market = link?.auto_markets[0] ?? "XAUUSD";
   const scan = await context.db.get<SavedScan>(`market_scans/${market}`);
   const r = scan?.result;
-  const recent = await context.db.list<Order>("trade_orders", { field: "user_id", value: context.userId, order: "created_at", descending: true, limit: 100 });
+  const recent = await context.db.list<Order>("trade_orders", { parent: `mt5_links/${context.userId}`, order: "created_at", descending: true, limit: 100 });
   return { market, status: scan?.status ?? "unavailable", scannedAt: scan?.scanned_at ?? null, trend: r?.direction ?? "WAIT", trendConf: r?.confidence ?? 0,
     scalp: r?.scalp?.direction ?? "WAIT", scalpConf: r?.scalp?.confidence ?? 0, retracement: !!r?.scalp?.retracement, reasons: r?.scalp?.reasons ?? [], session: r?.scalp?.session ?? "", setup: r?.scalp?.kind ?? "", orders: recent.filter(o => o.market === market && o.source === "auto").slice(0, 3).map(({ direction, lot, status, error, created_at }) => ({ direction, lot, status, error, created_at })) };
 });

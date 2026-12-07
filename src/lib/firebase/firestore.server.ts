@@ -69,9 +69,10 @@ export class Firestore {
     const d = await this.request(`/${path}${transaction ? `?transaction=${encodeURIComponent(transaction)}` : ""}`) as { fields?: Record<string, Value> } | null;
     return d?.fields ? decodeFields(d.fields) as T : null;
   }
-  async list<T>(collection: string, options: { field?: string; value?: unknown; order?: string; descending?: boolean; limit?: number; transaction?: string } = {}): Promise<T[]> {
+  async list<T>(collection: string, options: { parent?: string; field?: string; value?: unknown; order?: string; descending?: boolean; limit?: number; transaction?: string } = {}): Promise<T[]> {
     const query = { from: [{ collectionId: collection }], ...(options.field ? { where: { fieldFilter: { field: { fieldPath: options.field }, op: "EQUAL", value: encodeValue(options.value) } } } : {}), ...(options.order ? { orderBy: [{ field: { fieldPath: options.order }, direction: options.descending ? "DESCENDING" : "ASCENDING" }] } : {}), ...(options.limit ? { limit: options.limit } : {}) };
-    const rows = await this.request(":runQuery", { structuredQuery: query, ...(options.transaction ? { transaction: options.transaction } : {}) }) as { document?: { fields?: Record<string, Value> } }[];
+    const prefix = options.parent ? `/${options.parent}` : "";
+    const rows = await this.request(`${prefix}:runQuery`, { structuredQuery: query, ...(options.transaction ? { transaction: options.transaction } : {}) }) as { document?: { fields?: Record<string, Value> } }[];
     return rows.flatMap(r => r.document?.fields ? [decodeFields(r.document.fields) as T] : []);
   }
   write(path: string, data: object) { return { update: { name: `${this.root.replace("https://firestore.googleapis.com/v1/", "")}/${path}`, fields: encodeFields(data) } }; }

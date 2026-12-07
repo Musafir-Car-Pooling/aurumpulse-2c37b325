@@ -68,6 +68,7 @@ function newOrder(userId: string, market: Market, direction: "BUY" | "SELL", sig
   return { id: crypto.randomUUID(), user_id: userId, market, direction, lot: source === "manual" ? 0.01 : lotForConfidence(Number(signal['confidence'] ?? 0)), signal, source, status: "pending", ticket: null, price: null, error: null, created_at: new Date().toISOString(), done_at: null };
 }
 function slotPath(userId: string, market: Market, side: string) { return `auto_slots/${userId}_${market}_${side}`; }
+export function orderPath(userId: string, orderId: string) { return `mt5_links/${userId}/trade_orders/${orderId}`; }
 export async function queueScan(db: Firestore, scan: Scan, userId?: string) {
   if (!freshScan(scan) || !scan.result) return 0;
   const s = scan.result, entries = autoEntries(s);
@@ -80,15 +81,15 @@ export async function queueScan(db: Firestore, scan: Scan, userId?: string) {
       if (!link?.auto_trade || !link.auto_markets.includes(scan.market) || !freshScan(scan)) return 0;
       const existing = await Promise.all(entries.map(async e => {
         const slot = await t.get<{ id: string }>(slotPath(link.user_id, scan.market, e.direction));
-        return slot ? t.get<Order>(`trade_orders/${slot.id}`) : null;
+        return slot ? t.get<Order>(orderPath(link.user_id, slot.id)) : null;
       }));
       let queued = 0;
       entries.forEach((e, i) => {
         const old = existing[i];
         if (old && ["pending", "sent"].includes(old.status) && !isStale(old.created_at) && old.created_at >= link.created_at) return;
-        if (old && ["pending", "sent"].includes(old.status)) t.set(`trade_orders/${old.id}`, { ...old, status: "expired", done_at: new Date().toISOString(), error: "Order expired or connection replaced" });
+        if (old && ["pending", "sent"].includes(old.status)) t.set(orderPath(link.user_id, old.id), { ...old, status: "expired", done_at: new Date().toISOString(), error: "Order expired or connection replaced" });
         const order = newOrder(link.user_id, scan.market, e.direction, { kind: e.kind, setup: e.setup ?? null, confidence: e.confidence, entry: s.entry, time: s.time, validUntil: s.validUntil }, "auto");
-        t.set(`trade_orders/${order.id}`, order);
+        t.set(orderPath(link.user_id, order.id), order);
         t.set(slotPath(link.user_id, scan.market, e.direction), { id: order.id });
         queued++;
       });
@@ -107,7 +108,7 @@ export async function manualOrder(db: Firestore, userId: string, market: Market)
   await db.transaction(async t => {
     const link = await t.get<Link>(`mt5_links/${userId}`);
     if (!link) throw new Error("MT5_NOT_CONNECTED");
-    t.set(`trade_orders/${order.id}`, order);
+    t.set(orderPath(userId, order.id), order);
     t.set(`mt5_links/${userId}`, link);
   });
   return { id: order.id, direction: order.direction };
@@ -123,16 +124,16 @@ export async function claimOrder(db: Firestore, key: string): Promise<Order | nu
   const hash = await hashKey(key);
   return db.transaction(async t => {
     const link = await transactionLink(t, hash);
-    const pending = await t.list<Order>("trade_orders", { field: "user_id", value: link.user_id, order: "created_at", descending: true, limit: 200 });
+    const pending = await t.list<Order>("trade_orders", { parent: `mt5_links/${link.user_id}`, order: "created_at", descending: true, limit: 200 });
     const now = new Date().toISOString();
     const rows = pending.filter(o => o.status === "pending").sort((a, b) => a.created_at.localeCompare(b.created_at));
     let chosen: Order | null = null;
     for (const o of rows) {
       if (isStale(o.created_at) || o.created_at < link.created_at || !marketIds.includes(o.market) || !canTrade({ direction: o.direction, validUntil: String(o.signal['validUntil'] ?? "") }) || (o.source === "auto" && (!link.auto_trade || !link.auto_markets.includes(o.market)))) {
-        t.set(`trade_orders/${o.id}`, { ...o, status: "expired", done_at: now, error: "Expired signal, disabled pair or replaced connection" });
+        t.set(orderPath(link.user_id, o.id), { ...o, status: "expired", done_at: now, error: "Expired signal, disabled pair or replaced connection" });
       } else if (!chosen) {
         chosen = { ...o, status: "sent" };
-        t.set(`trade_orders/${o.id}`, chosen);
+        t.set(orderPath(link.user_id, o.id), chosen);
       }
     }
     t.set(`mt5_links/${link.user_id}`, { ...link, last_seen: now });
@@ -143,10 +144,10 @@ export async function reportOrder(db: Firestore, key: string, data: { id: string
   const hash = await hashKey(key);
   await db.transaction(async t => {
     const link = await transactionLink(t, hash);
-    const order = await t.get<Order>(`trade_orders/${data.id}`);
+    const order = await t.get<Order>(orderPath(link.user_id, data.id));
     if (!order || order.user_id !== link.user_id || order.created_at < link.created_at) throw new Error("INVALID_ORDER");
     if (order.status !== "sent") return;
-    t.set(`trade_orders/${order.id}`, { ...order, status: data.ok ? "executed" : "failed", ticket: data.ticket ?? null, price: data.price ?? null, error: data.error ?? null, done_at: new Date().toISOString() });
+    t.set(orderPath(link.user_id, order.id), { ...order, status: data.ok ? "executed" : "failed", ticket: data.ticket ?? null, price: data.price ?? null, error: data.error ?? null, done_at: new Date().toISOString() });
   });
 }
 export async function board(db: Firestore) {
