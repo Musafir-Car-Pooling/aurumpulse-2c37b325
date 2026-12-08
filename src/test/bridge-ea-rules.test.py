@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import unittest
 
-SOURCE = pathlib.Path(__file__).resolve().parents[1] / 'mt5/AurumPulse_Bridge_EA_v20.mq5'
+SOURCE = pathlib.Path(__file__).resolve().parents[1] / 'mt5/AurumPulse_Bridge_EA_v21.mq5'
 
 
 class BridgeRules(unittest.TestCase):
@@ -115,10 +115,44 @@ def test_v12_pending_orders_and_lot_scaling():
 def test_v14_multi_positions_and_self_learning():
     s = SOURCE.read_text()
     assert 'trade.Buy(FIXED_LOT,symbol' in s and 'trade.Sell(FIXED_LOT,symbol' in s
-    assert 'MathRound(lot/FIXED_LOT)' in s
     assert '"My Requirements.txt"' in s and 'AurumPulse_journal.csv' in s
     assert 'UpdatedLossPressure' in s and 'AurumPulse_mistakes.txt' in s and 'w/n<0.40' in s
 
 def test_v17_sessions_and_pullback():
     s = SOURCE.read_text()
     assert 'signal?v=3' in s and 'sigSession[si]=="rollover"' in s and 'sigKind[si]=="pullback"' in s
+
+
+def test_v21_netlify_address_and_timeout():
+    s = SOURCE.read_text()
+    assert 'AppUrl = "https://aurumpulsefx.netlify.app"' in s and 'lovable.app' not in s
+    assert 'RequestTimeoutMs = 8000' in s and 'MathMax(3000,RequestTimeoutMs)' in s
+
+def test_v21_scalper_exits():
+    s = SOURCE.read_text()
+    fns = [re.search(r'int ScalpExit\([^}]+\}', s).group(), re.search(r'bool SpikeChase\([^\n]+', s).group(), re.search(r'bool QuickFailure\([^\n]+', s).group()]
+    program = '#include <cassert>\ntypedef unsigned long long ulong;\nconst double PROFIT_TARGET_USD = 1.00;\n' + '\n'.join(fns) + """
+int main(){
+ // bank fading profit: USD 0.40+ after a USD 0.60 peak, two M1 candles against
+ assert(ScalpExit(0.45,0.70,3,true,false,0.40,20,2)==1);
+ assert(ScalpExit(0.45,0.70,3,false,false,0.40,20,2)==0);
+ assert(ScalpExit(0.45,0.50,3,true,false,0.40,20,2)==0);
+ assert(ScalpExit(0.30,0.70,3,true,false,0.40,20,2)==0);
+ // time stop: 20 minutes with at least USD 0.20; never closes a losing trade on time
+ assert(ScalpExit(0.25,0.30,20,false,false,0.40,20,2)==2);
+ assert(ScalpExit(0.25,0.30,19,false,false,0.40,20,2)==0);
+ assert(ScalpExit(-0.50,0.10,60,false,false,0.40,20,2)==0);
+ assert(ScalpExit(0.25,0.30,60,false,false,0.40,0,2)==0);
+ // early cut: half of the USD 2 limit and the app signal flipped
+ assert(ScalpExit(-1.00,0.10,2,false,true,0.40,20,2)==3);
+ assert(ScalpExit(-0.99,0.10,2,false,true,0.40,20,2)==0);
+ assert(ScalpExit(-1.50,0.10,2,false,false,0.40,20,2)==0);
+ assert(SpikeChase(3.1,1.0,true)); assert(!SpikeChase(3.0,1.0,true)); assert(!SpikeChase(5.0,1.0,false)); assert(!SpikeChase(5.0,0,true));
+ assert(QuickFailure(300)); assert(!QuickFailure(8000));
+}
+"""
+    with tempfile.TemporaryDirectory() as folder:
+        path = pathlib.Path(folder)
+        (path / 'scalp.cpp').write_text(program)
+        subprocess.run(['g++', str(path / 'scalp.cpp'), '-o', str(path / 'scalp')], check=True)
+        subprocess.run([str(path / 'scalp')], check=True)

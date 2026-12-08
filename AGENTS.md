@@ -25,3 +25,5 @@
 - Keep revised bridge EA source in src/mt5 and test its portable numeric functions directly; deliver a versioned Files copy so source and downloads cannot drift.
 - Scope bridge loss-learning statistics by trading account and market/session/direction/entry trend; record observations as suspected causes and use broker candles only to confirm app signals, never to replace them.
 - Use Firebase Authentication and the Worker-safe Firestore REST client (`src/lib/firebase/firestore.server.ts`, authenticated via `FIREBASE_SERVICE_ACCOUNT_JSON`) for all user, scan, alert, and MT5 bridge operations; store user orders under `mt5_links/{userId}/trade_orders` so no composite Firestore index is required and the app runs independently on Netlify.
+- The bridge EA default App URL and the Connect MT5 allowlist text use one fixed bridge address constant, not window.location.origin; MT5 must talk to a single host regardless of where the page is opened.
+- Bridge HTTP calls use a configurable multi-second timeout and retry only quick failures; the standalone host has cold starts and blocking retries would delay exits.

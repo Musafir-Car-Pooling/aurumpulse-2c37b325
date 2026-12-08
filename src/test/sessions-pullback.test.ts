@@ -40,6 +40,6 @@ describe("v17 pullback BUY inside SELL trend", () => {
   it("counter-trend trades close at the target, never hold", () => {
     const strong = { direction: "BUY", confidence: 90, trend1h: "bull" as const, fresh: true };
     expect(holdDecision("BUY", "XAUUSD", 2.1, 2.1, strong, 0.01, true)).toBe("CLOSE");
-    expect(holdDecision("BUY", "XAUUSD", 1.5, 1.5, strong, 0.01, true)).toBe("WAIT_TARGET");
+    expect(holdDecision("BUY", "XAUUSD", 0.5, 0.5, strong, 0.01, true)).toBe("WAIT_TARGET");
   });
 });
