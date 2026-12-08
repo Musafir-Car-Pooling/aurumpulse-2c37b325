@@ -20,6 +20,7 @@ export type Database = {
           premium_enabled: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           premium_enabled?: boolean
@@ -42,6 +43,7 @@ export type Database = {
           scanned_at: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           error?: string | null
           last_alert_direction?: string | null
@@ -71,6 +73,7 @@ export type Database = {
           last_seen: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auto_markets?: string[]
           auto_trade?: boolean
@@ -98,6 +101,7 @@ export type Database = {
           label: string
           sort: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -132,6 +136,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_usd: number
           created_at?: string
@@ -170,15 +175,16 @@ export type Database = {
           direction: string
           id: string
           market: string
-          result: Json
+          result: NonNullable<Json>
           valid_until: string
         }
+        ComputedFields: never
         Insert: {
           created_at: string
           direction: string
           id?: string
           market: string
-          result: Json
+          result: NonNullable<Json>
           valid_until: string
         }
         Update: {
@@ -186,7 +192,7 @@ export type Database = {
           direction?: string
           id?: string
           market?: string
-          result?: Json
+          result?: NonNullable<Json>
           valid_until?: string
         }
         Relationships: []
@@ -202,12 +208,13 @@ export type Database = {
           market: string
           price: number | null
           sent_at: string | null
-          signal: Json
+          signal: NonNullable<Json>
           source: string
           status: string
           ticket: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           direction: string
@@ -218,7 +225,7 @@ export type Database = {
           market: string
           price?: number | null
           sent_at?: string | null
-          signal: Json
+          signal: NonNullable<Json>
           source?: string
           status?: string
           ticket?: string | null
@@ -234,7 +241,7 @@ export type Database = {
           market?: string
           price?: number | null
           sent_at?: string | null
-          signal?: Json
+          signal?: NonNullable<Json>
           source?: string
           status?: string
           ticket?: string | null
@@ -251,6 +258,7 @@ export type Database = {
           trial_ends_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -275,6 +283,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -298,7 +307,7 @@ export type Database = {
         Returns: undefined
       }
       admin_list_users: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           email: string
@@ -337,7 +346,7 @@ export type Database = {
         Returns: boolean
       }
       has_signal_access: { Args: { _user_id: string }; Returns: boolean }
-      premium_enabled: { Args: never; Returns: boolean }
+      premium_enabled: { Args: Record<PropertyKey, never>; Returns: boolean }
       queue_auto_orders: {
         Args: { p_direction: string; p_market: string; p_signal: Json }
         Returns: number
