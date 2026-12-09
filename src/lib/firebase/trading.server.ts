@@ -2,7 +2,7 @@ import { Firestore, type Transaction } from "./firestore.server";
 import type { Alert, Link, Order, Profile, SavedScan } from "./models";
 import { marketIds, type Market } from "../markets";
 import { scanMarket, type Scan } from "../market-data";
-import { autoEntries, canTrade, hashKey, isStale, lotForConfidence, newKey } from "../mt5";
+import { alertEntry, canTrade, hashKey, isStale, newKey } from "../mt5";
 
 export async function ensureProfile(db: Firestore, userId: string, email: string) {
   await db.transaction(async t => {
@@ -56,46 +56,39 @@ export async function recordScan(db: Firestore, scan: Scan) {
     const previous = await t.get<SavedScan>(`market_scans/${scan.market}`);
     if (previous && previous.scanned_at > scan.scanned_at) return;
     const r = scan.result;
+    const id = crypto.randomUUID();
     const alert = freshScan(scan) && canTrade(r) && r && (previous?.alert_direction !== r.direction || !previous.alert_until || Date.parse(previous.alert_until) <= Date.now());
-    t.set(`market_scans/${scan.market}`, { ...scan, alert_direction: alert ? r.direction : previous?.alert_direction ?? "WAIT", alert_until: alert ? r.validUntil : previous?.alert_until ?? "" });
+    t.set(`market_scans/${scan.market}`, { ...scan, alert_direction: alert ? r.direction : previous?.alert_direction ?? "WAIT", alert_until: alert ? r.validUntil : previous?.alert_until ?? "", alert_id: alert ? id : previous?.alert_id ?? "", alert_at: alert ? scan.scanned_at : previous?.alert_at ?? "" });
     if (alert) {
-      const id = crypto.randomUUID();
       t.set(`signal_alerts/${id}`, { id, market: scan.market, direction: r.direction, result: r, created_at: scan.scanned_at, valid_until: r.validUntil });
     }
   });
 }
 function newOrder(userId: string, market: Market, direction: "BUY" | "SELL", signal: Record<string, unknown>, source: "auto" | "manual"): Order {
-  return { id: crypto.randomUUID(), user_id: userId, market, direction, lot: source === "manual" ? 0.01 : lotForConfidence(Number(signal['confidence'] ?? 0)), signal, source, status: "pending", ticket: null, price: null, error: null, created_at: new Date().toISOString(), done_at: null };
+  return { id: crypto.randomUUID(), user_id: userId, market, direction, lot: 0.01, signal, source, status: "pending", ticket: null, price: null, error: null, created_at: new Date().toISOString(), done_at: null };
 }
-function slotPath(userId: string, market: Market, side: string) { return `auto_slots/${userId}_${market}_${side}`; }
+function slotPath(userId: string, market: Market) { return `auto_slots/${userId}_${market}`; }
 export function orderPath(userId: string, orderId: string) { return `mt5_links/${userId}/trade_orders/${orderId}`; }
+/** Auto Trade follows notifications: one 0.01 order per saved BUY/SELL alert, per link and market. */
 export async function queueScan(db: Firestore, scan: Scan, userId?: string) {
   if (!freshScan(scan) || !scan.result) return 0;
-  const s = scan.result, entries = autoEntries(s);
-  if (!entries.length) return 0;
+  const s = scan.result;
+  const entry = alertEntry(await db.get<SavedScan>(`market_scans/${scan.market}`));
+  if (!entry || entry.direction !== s.direction) return 0;
   const links = userId ? [await db.get<Link>(`mt5_links/${userId}`)].filter((x): x is Link => !!x) : await db.list<Link>("mt5_links", { field: "auto_trade", value: true });
   let count = 0;
   for (const candidate of links) {
     count += await db.transaction(async t => {
       const link = await t.get<Link>(`mt5_links/${candidate.user_id}`);
-      if (!link?.auto_trade || !link.auto_markets.includes(scan.market) || !freshScan(scan)) return 0;
-      const existing = await Promise.all(entries.map(async e => {
-        const slot = await t.get<{ id: string }>(slotPath(link.user_id, scan.market, e.direction));
-        return slot ? t.get<Order>(orderPath(link.user_id, slot.id)) : null;
-      }));
-      let queued = 0;
-      entries.forEach((e, i) => {
-        const old = existing[i];
-        if (old && ["pending", "sent"].includes(old.status) && !isStale(old.created_at) && old.created_at >= link.created_at) return;
-        if (old && ["pending", "sent"].includes(old.status)) t.set(orderPath(link.user_id, old.id), { ...old, status: "expired", done_at: new Date().toISOString(), error: "Order expired or connection replaced" });
-        const order = newOrder(link.user_id, scan.market, e.direction, { kind: e.kind, setup: e.setup ?? null, confidence: e.confidence, entry: s.entry, time: s.time, validUntil: s.validUntil }, "auto");
-        t.set(orderPath(link.user_id, order.id), order);
-        t.set(slotPath(link.user_id, scan.market, e.direction), { id: order.id });
-        queued++;
-      });
+      if (!link?.auto_trade || !link.auto_markets.includes(scan.market) || !alertEntry(entry.saved)) return 0;
+      const slot = await t.get<{ alert_id?: string }>(slotPath(link.user_id, scan.market));
+      if (slot?.alert_id === entry.id) return 0;
+      const order = newOrder(link.user_id, scan.market, entry.direction, { kind: "alert", alert_id: entry.id, confidence: s.confidence, entry: s.entry, time: s.time, validUntil: s.validUntil }, "auto");
+      t.set(orderPath(link.user_id, order.id), order);
+      t.set(slotPath(link.user_id, scan.market), { id: order.id, alert_id: entry.id });
       // Write the link even if settings do not change: serialize claims/queue/settings.
-      if (queued) t.set(`mt5_links/${link.user_id}`, link);
-      return queued;
+      t.set(`mt5_links/${link.user_id}`, link);
+      return 1;
     });
   }
   return count;

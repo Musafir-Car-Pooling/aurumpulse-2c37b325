@@ -89,3 +89,15 @@ export function positionsForConfidence(confidence: number, balance = 500) {
   const base = Math.round(lotForConfidence(confidence) / 0.01);
   return Math.max(1, Math.floor(base * Math.max(1, balance / 500)));
 }
+
+/** Bridge v22: the only exit rule, mirrored by ShouldClose() in the EA: close at USD 1 profit or USD 2 loss. */
+export function notificationExit(net: number): "CLOSE" | "KEEP" {
+  return net >= PROFIT_TARGET_USD || net <= -LOSS_LIMIT_USD ? "CLOSE" : "KEEP";
+}
+type SavedAlert = { alert_direction?: string; alert_until?: string; alert_id?: string; alert_at?: string };
+/** The notification an auto order may follow: a BUY/SELL alert that is still valid and was sent in the last 3 minutes. */
+export function alertEntry<T extends SavedAlert>(saved: T | null | undefined, now = Date.now()) {
+  if (!saved?.alert_id || !saved.alert_at || isStale(saved.alert_at, now)) return null;
+  if (!canTrade({ direction: saved.alert_direction ?? "", validUntil: saved.alert_until ?? "" }, now)) return null;
+  return { id: saved.alert_id, direction: saved.alert_direction as "BUY" | "SELL", saved };
+}

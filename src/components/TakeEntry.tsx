@@ -40,7 +40,7 @@ export function TakeEntry({ market, direction }: { market: Market; direction: "B
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogContent className="border-gold/30">
         <AlertDialogHeader><AlertDialogTitle className="font-display text-3xl">{direction} {market}?</AlertDialogTitle>
-          <AlertDialogDescription>Your connected MT5 bot will place this trade at market price with no SL/TP. Strong signals open more 0.01 positions (1/2/3/5 per USD 500). Strong signals hold up to USD 9 per 0.01 lot. The bot closes at USD 2+ profit (holds up to USD 9 while the signal stays strong) or at the loss limit (USD 3 per 0.01 lot). Real money is at risk.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogDescription>Your connected MT5 bot will place this trade at market price with a 0.01 lot and no SL/TP. The bot closes it at USD 1 profit or USD 2 loss. Real money is at risk.</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="btn-gold" onClick={() => void send()}>Yes, take entry</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
