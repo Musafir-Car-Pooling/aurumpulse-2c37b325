@@ -7,6 +7,7 @@ export const Route = createFileRoute("/api/public/mt5/poll")({ server: { handler
     const { Firestore } = await import("@/lib/firebase/firestore.server");
     const { claimOrder } = await import("@/lib/firebase/trading.server");
     const order = await claimOrder(Firestore.fromSecret(process.env['FIREBASE_SERVICE_ACCOUNT_JSON']), key);
-    return new Response(order ? pollLine(order, new URL(request.url).searchParams.get("v") === "2") : "NONE", { headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
+    const version = new URL(request.url).searchParams.get("v");
+    return new Response(order ? pollLine(order, version === "2", version === "3") : "NONE", { headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
   } catch (e) { return new Response(e instanceof Error && e.message === "INVALID_KEY" ? "Unauthorized" : "Unavailable", { status: e instanceof Error && e.message === "INVALID_KEY" ? 401 : 503 }); }
 } } } });

@@ -27,7 +27,7 @@ describe("Auto Trade follows notifications", () => {
     await recordScan(db, s);
     expect(Object.keys(docs).filter(k => k.startsWith("signal_alerts/"))).toHaveLength(1);
     expect(await queueScan(db, s)).toBe(1);
-    expect(orders(docs)).toMatchObject([{ market: "XAUUSD", direction: "SELL", lot: 0.01, source: "auto", status: "pending" }]);
+    expect(orders(docs)).toMatchObject([{ market: "XAUUSD", direction: "SELL", lot: 0.01, source: "auto", status: "pending", signal: { entry: 4000, validUntil: s.result?.validUntil } }]);
     // The same signal scanned again sends no new notification, so no second trade.
     const again = scan("SELL");
     await recordScan(db, again);

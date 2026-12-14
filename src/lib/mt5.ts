@@ -16,11 +16,16 @@ export function canTrade(s: { direction: string; validUntil: string } | null | u
 }
 
 type OrderRow = { id: string; market: string; direction: string; lot: number; signal: unknown };
-export function pollLine(o: OrderRow, withLevels: boolean) {
+export function pollLine(o: OrderRow, withLevels: boolean, withEntry = false) {
   const base = `${o.id}|${o.market}|${o.direction}|${o.lot}`;
-  if (!withLevels) return base;
-  const s = (o.signal ?? {}) as { stopLoss?: unknown; tp1?: unknown; tp2?: unknown };
+  const s = (o.signal ?? {}) as { stopLoss?: unknown; tp1?: unknown; tp2?: unknown; entry?: unknown; validUntil?: unknown };
   const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  // v3: the EA needs the notification's entry and expiry to place a market/limit order safely.
+  if (withEntry) {
+    const valid = typeof s.validUntil === "string" ? Date.parse(s.validUntil) : NaN;
+    return `${base}|${n(s.entry)}|${Number.isFinite(valid) ? Math.floor(valid / 1000) : 0}`;
+  }
+  if (!withLevels) return base;
   return `${base}|${n(s.stopLoss)}|${n(s.tp1)}|${n(s.tp2)}`;
 }
 

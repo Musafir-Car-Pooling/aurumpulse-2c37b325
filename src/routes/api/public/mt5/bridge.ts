@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import bridgeSource from "@/mt5/AurumPulse_Bridge_EA_v22.mq5?raw";
+import bridgeSource from "@/mt5/AurumPulse_Bridge_EA_v23.mq5?raw";
 
 export const Route = createFileRoute("/api/public/mt5/bridge")({
   server: { handlers: { GET: () => new Response(bridgeSource, { headers: {
