@@ -4,7 +4,7 @@ Create a live real-time gold xauusd signal and technical analysis provider , onc
 
 This project was built with [Lovable](https://lovable.dev).
 
-**Launch address**: https://aurumpulsefx.netlify.app
+**Launch address**: https://apfxbot.netlify.app
 
 ## Netlify deployment
 
@@ -25,11 +25,11 @@ not transfer hosted authentication settings, private secrets, or schedules.
   the Firebase service account private key for `aurumpulse-2760f`. Never prefix
   it with `VITE_`.
 - In Firebase Console → Authentication → Settings → Authorized domains, add
-  `aurumpulsefx.netlify.app` so email and Google sign-in work on the live site.
+  `apfxbot.netlify.app` so email and Google sign-in work on the live site.
 - Background market scanning runs via `netlify/functions/scan-markets.ts` every
   minute on Netlify once deployed.
 - For the MT5 EA, set its Base URL and MT5 WebRequest allowlist to
-  `https://aurumpulsefx.netlify.app` after deploying to Netlify.
+  `https://apfxbot.netlify.app` after deploying to Netlify.
 
 Self-hosting guide: https://docs.lovable.dev/tips-tricks/self-hosting
 

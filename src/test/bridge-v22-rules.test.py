@@ -38,7 +38,7 @@ int main(){
         self.assertNotIn('PositionModify', SOURCE)
 
     def test_single_bridge_address(self):
-        self.assertIn('input string AppUrl = "https://aurumpulsefx.netlify.app";', SOURCE)
+        self.assertIn('input string AppUrl = "https://apfxbot.netlify.app";', SOURCE)
         self.assertNotIn('lovable.app', SOURCE)
 
 

@@ -11,7 +11,7 @@
 #property version "22.00"
 #include <Trade/Trade.mqh>
 
-input string AppUrl = "https://aurumpulsefx.netlify.app"; // add this exact address to Tools > Options > Expert Advisors > Allow WebRequest
+input string AppUrl = "https://apfxbot.netlify.app"; // add this exact address to Tools > Options > Expert Advisors > Allow WebRequest
 input int RequestTimeoutMs = 8000;   // the app can take a few seconds to answer
 input string ConnectKey = "";        // App > Connect MT5 > Generate connect key
 input string SymbolSuffix = "m";

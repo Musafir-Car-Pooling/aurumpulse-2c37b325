@@ -20,7 +20,7 @@ export const Route = createFileRoute("/mt5")({
 });
 
 // The MT5 bot talks to the Netlify address only, whichever address the page was opened from.
-const BRIDGE_URL = "https://aurumpulsefx.netlify.app";
+const BRIDGE_URL = "https://apfxbot.netlify.app";
 const ago = (iso: string) => { const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : new Date(iso).toLocaleString(); };
 
 function Mt5Page() {

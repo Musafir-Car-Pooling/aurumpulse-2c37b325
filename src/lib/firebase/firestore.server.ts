@@ -36,12 +36,27 @@ export async function verifyFirebaseToken(token: string) {
 let cachedToken: { email: string; token: string; until: number } | undefined;
 export class Firestore {
   private constructor(private readonly email: string, private readonly privateKey: string) {}
+  /** Why the server credential is unusable, as a code that reveals nothing about its value. */
+  static secretProblem(raw: string | undefined): "missing" | "unreadable" | "wrong_project" | null {
+    try { Firestore.fromSecret(raw); return null; } catch (e) {
+      const m = e instanceof Error ? e.message : "";
+      return m.includes("not configured") ? "missing" : m.includes("must match") ? "wrong_project" : "unreadable";
+    }
+  }
   static fromSecret(raw: string | undefined) {
-    if (!raw) throw new Error("Firebase server connection is not configured");
-    let config: { project_id?: string; client_email?: string; private_key?: string };
-    try { config = JSON.parse(raw); } catch { throw new Error("Firebase server connection is invalid"); }
-    if (config.project_id !== firebaseConfig.projectId || !config.client_email || !config.private_key) throw new Error("Firebase server credential must match the configured project");
-    return new Firestore(config.client_email, config.private_key);
+    let text = (raw ?? "").trim();
+    if (!text) throw new Error("Firebase server connection is not configured");
+    // Hosting dashboards often wrap the pasted value in quotes or need it base64-encoded.
+    if (/^(['"`]).*\1$/s.test(text) && !text.startsWith('{')) text = text.slice(1, -1).trim();
+    if (!text.startsWith("{")) { try { text = atob(text.replace(/\s+/g, "")); } catch { /* handled by the parse below */ } }
+    let config: { project_id?: string; client_email?: string; private_key?: string } | undefined;
+    for (const candidate of [text, text.replace(/\\"/g, '"'), text.replace(/\r?\n/g, "\\n")]) {
+      try { const parsed: unknown = JSON.parse(candidate); if (parsed && typeof parsed === "object") { config = parsed; break; } } catch { /* try the next shape */ }
+    }
+    if (!config) throw new Error("Firebase server connection is invalid");
+    if (config.project_id !== firebaseConfig.projectId) throw new Error("Firebase server credential must match the configured project");
+    if (!config.client_email || !config.private_key) throw new Error("Firebase server connection is invalid");
+    return new Firestore(config.client_email, config.private_key.replace(/\\n/g, "\n"));
   }
   private root = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
   private async token() {

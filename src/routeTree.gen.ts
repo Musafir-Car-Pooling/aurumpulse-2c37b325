@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as Mt5RouteImport } from './routes/mt5'
 import { Route as PackagesRouteImport } from './routes/packages'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicNowpaymentsRouteImport } from './routes/api/public/nowpayments'
 import { Route as ApiPublicJobsScanMarketsRouteImport } from './routes/api/public/jobs/scan-markets'
 import { Route as ApiPublicMt5BridgeRouteImport } from './routes/api/public/mt5/bridge'
@@ -51,6 +52,11 @@ const PackagesRoute = PackagesRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
+  id: '/api/public/health',
+  path: '/api/public/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicNowpaymentsRoute = ApiPublicNowpaymentsRouteImport.update({
@@ -97,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/mt5': typeof Mt5Route
   '/packages': typeof PackagesRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/nowpayments': typeof ApiPublicNowpaymentsRoute
   '/api/public/jobs/scan-markets': typeof ApiPublicJobsScanMarketsRoute
   '/api/public/mt5/bridge': typeof ApiPublicMt5BridgeRoute
@@ -112,6 +119,7 @@ export interface FileRoutesByTo {
   '/mt5': typeof Mt5Route
   '/packages': typeof PackagesRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/nowpayments': typeof ApiPublicNowpaymentsRoute
   '/api/public/jobs/scan-markets': typeof ApiPublicJobsScanMarketsRoute
   '/api/public/mt5/bridge': typeof ApiPublicMt5BridgeRoute
@@ -128,6 +136,7 @@ export interface FileRoutesById {
   '/mt5': typeof Mt5Route
   '/packages': typeof PackagesRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/nowpayments': typeof ApiPublicNowpaymentsRoute
   '/api/public/jobs/scan-markets': typeof ApiPublicJobsScanMarketsRoute
   '/api/public/mt5/bridge': typeof ApiPublicMt5BridgeRoute
@@ -145,6 +154,7 @@ export interface FileRouteTypes {
     | '/mt5'
     | '/packages'
     | '/reset-password'
+    | '/api/public/health'
     | '/api/public/nowpayments'
     | '/api/public/jobs/scan-markets'
     | '/api/public/mt5/bridge'
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/mt5'
     | '/packages'
     | '/reset-password'
+    | '/api/public/health'
     | '/api/public/nowpayments'
     | '/api/public/jobs/scan-markets'
     | '/api/public/mt5/bridge'
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/mt5'
     | '/packages'
     | '/reset-password'
+    | '/api/public/health'
     | '/api/public/nowpayments'
     | '/api/public/jobs/scan-markets'
     | '/api/public/mt5/bridge'
@@ -191,6 +203,7 @@ export interface RootRouteChildren {
   Mt5Route: typeof Mt5Route
   PackagesRoute: typeof PackagesRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicNowpaymentsRoute: typeof ApiPublicNowpaymentsRoute
   ApiPublicJobsScanMarketsRoute: typeof ApiPublicJobsScanMarketsRoute
   ApiPublicMt5BridgeRoute: typeof ApiPublicMt5BridgeRoute
@@ -242,6 +255,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/health': {
+      id: '/api/public/health'
+      path: '/api/public/health'
+      fullPath: '/api/public/health'
+      preLoaderRoute: typeof ApiPublicHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/nowpayments': {
@@ -303,6 +323,7 @@ const rootRouteChildren: RootRouteChildren = {
   Mt5Route: Mt5Route,
   PackagesRoute: PackagesRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicNowpaymentsRoute: ApiPublicNowpaymentsRoute,
   ApiPublicJobsScanMarketsRoute: ApiPublicJobsScanMarketsRoute,
   ApiPublicMt5BridgeRoute: ApiPublicMt5BridgeRoute,
