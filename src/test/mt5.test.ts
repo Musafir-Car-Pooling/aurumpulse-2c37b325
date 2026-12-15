@@ -13,7 +13,7 @@ describe("MT5 take entry rules", () => {
   });
   it("v3 poll line carries the signal entry and expiry without SL or TP prices", () => {
     const o = { id: "x", market: "XAUUSD", direction: "SELL", lot: 0.01, signal: { entry: 4000.25, validUntil: "2026-11-07T11:00:00Z", stopLoss: 4010, tp1: 3990 } };
-    expect(pollLine(o, false, true)).toBe("x|XAUUSD|SELL|0.01|4000.25|1794039600");
+    expect(pollLine(o, false, true)).toBe("x|XAUUSD|SELL|0.01|4000.25|1794049200");
   });
   it("orders older than 3 minutes are stale", () => {
     expect(isStale("2026-11-07T09:56:59Z", now)).toBe(true);

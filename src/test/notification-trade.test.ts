@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { alertEntry, notificationExit } from "@/lib/mt5";
 
-describe("Bridge v22 notification trading", () => {
+describe("Bridge v23 notification trading", () => {
   it("closes at USD 1 profit", () => {
     expect(notificationExit(1)).toBe("CLOSE");
     expect(notificationExit(0.99)).toBe("KEEP");

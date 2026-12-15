@@ -95,7 +95,7 @@ export function positionsForConfidence(confidence: number, balance = 500) {
   return Math.max(1, Math.floor(base * Math.max(1, balance / 500)));
 }
 
-/** Bridge v22: the only exit rule, mirrored by ShouldClose() in the EA: close at USD 1 profit or USD 2 loss. */
+/** Bridge v23: broker TP targets USD 1; this backup closes at USD 1 net profit or USD 2 net loss. */
 export function notificationExit(net: number): "CLOSE" | "KEEP" {
   return net >= PROFIT_TARGET_USD || net <= -LOSS_LIMIT_USD ? "CLOSE" : "KEEP";
 }
