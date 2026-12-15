@@ -1,8 +1,8 @@
 //+------------------------------------------------------------------+
 //| AurumPulse Bridge EA v23 - signal-price market/limit trader       |
 //| Auto Trade ON: one 0.01 order for each app BUY/SELL notification. |
-//| Same broker quote = market entry; otherwise a valid Buy/Sell      |
-//| Limit at the signal entry. Every order has a TP sized for USD 1. |
+//| Same quote = market; otherwise Limit, or Stop when the entry is  |
+//| on the other side. Every order has a TP sized for USD 1.         |
 //| No SL. Every open position force-closes at USD 2 net loss.        |
 //| Receives app orders; never generates its own signals.             |
 //| Use ONE copy per account. Test on demo first.                     |
@@ -32,12 +32,12 @@ string autoInfo = "checking...";
 int netFailures = 0;
 datetime lastContact = 0;
 
-// 0 = market, 1 = limit, -1 = wrong-side limit (skip; never chase with a stop order).
+// 0 = market, 1 = limit, 2 = stop, -1 = invalid quote/entry.
 int EntryMode(bool buy, double current, double entry, double tickSize) {
    if(current <= 0 || entry <= 0 || tickSize <= 0) return -1;
    if(MathAbs(current-entry) <= tickSize*0.5+0.00000001) return 0;
-   if(buy) return entry < current ? 1 : -1;
-   return entry > current ? 1 : -1;
+   if(buy) return entry < current ? 1 : 2;
+   return entry > current ? 1 : 2;
 }
 
 // Round the target away from entry so gross profit is at least targetUsd.
@@ -190,7 +190,7 @@ bool KnownMarket(string market) {
 
 void Fail(string id, string why) { QueueReport(id,false,"",0,why); lastStatus = "Entry skipped: "+why; }
 
-// One app notification = one 0.01 market or limit order, TP USD 1 and no SL.
+// One app notification = one 0.01 market, limit or stop order, TP USD 1 and no SL.
 void Execute(string id, string market, string direction, double signalEntry, long validUntil) {
    if(!ValidId(id) || !KnownMarket(market) || (direction!="BUY" && direction!="SELL") || signalEntry<=0 || validUntil<=0) {
       lastStatus = "Invalid order response"; return;
@@ -220,10 +220,7 @@ void Execute(string id, string market, string direction, double signalEntry, lon
    double current = buy ? tick.ask : tick.bid;
    double entry = NormalPrice(symbol,signalEntry);
    int mode = EntryMode(buy,current,entry,TickSize(symbol));
-   if(mode < 0) {
-      Fail(id,buy ? "Signal entry is above Ask; Buy Limit is invalid, so entry was skipped" : "Signal entry is below Bid; Sell Limit is invalid, so entry was skipped");
-      return;
-   }
+   if(mode < 0) { Fail(id,"Invalid broker quote or signal entry"); return; }
    double takeProfit = 0;
    if(!DollarTarget(symbol,buy,mode==0 ? current : entry,takeProfit)) {
       Fail(id,"Broker could not calculate a USD 1 TP for "+symbol); return;
@@ -237,15 +234,18 @@ void Execute(string id, string market, string direction, double signalEntry, lon
    if(mode==0) sent = buy
       ? trade.Buy(FIXED_LOT,symbol,0,0,takeProfit,comment)
       : trade.Sell(FIXED_LOT,symbol,0,0,takeProfit,comment);
-   else sent = buy
+   else if(mode==1) sent = buy
       ? trade.BuyLimit(FIXED_LOT,entry,symbol,0,takeProfit,ORDER_TIME_SPECIFIED,(datetime)validUntil,comment)
       : trade.SellLimit(FIXED_LOT,entry,symbol,0,takeProfit,ORDER_TIME_SPECIFIED,(datetime)validUntil,comment);
+   else sent = buy
+      ? trade.BuyStop(FIXED_LOT,entry,symbol,0,takeProfit,ORDER_TIME_SPECIFIED,(datetime)validUntil,comment)
+      : trade.SellStop(FIXED_LOT,entry,symbol,0,takeProfit,ORDER_TIME_SPECIFIED,(datetime)validUntil,comment);
    uint retcode = trade.ResultRetcode();
    if(sent && (retcode==TRADE_RETCODE_DONE || retcode==TRADE_RETCODE_DONE_PARTIAL || retcode==TRADE_RETCODE_PLACED)) {
       double price = trade.ResultPrice();
       if(price<=0) price = mode==0 ? current : entry;
       QueueReport(id,true,IntegerToString((long)trade.ResultOrder()),price,"");
-      lastStatus = direction+" "+symbol+" 0.01 "+(mode==0 ? "market" : "limit")+" order placed; TP USD 1, no SL, loss close USD 2";
+      lastStatus = direction+" "+symbol+" 0.01 "+(mode==0 ? "market" : mode==1 ? "limit" : "stop")+" order placed; TP USD 1, no SL, loss close USD 2";
    } else {
       Fail(id,"Order rejected: "+trade.ResultRetcodeDescription()+" ("+IntegerToString((int)retcode)+")");
    }
@@ -349,7 +349,7 @@ void OnTimer() {
       RefreshAutoInfo();
       ClosePositions();
    }
-   Comment("AurumPulse Bridge v23 - signal-price market/limit | 0.01 lot | TP USD 1 | no SL | loss close USD 2",
+   Comment("AurumPulse Bridge v23 - signal-price market/limit/stop | 0.01 lot | TP USD 1 | no SL | loss close USD 2",
       "\nStatus: ",lastStatus,
       "\nApp: ",baseUrl," | last contact ",(lastContact>0?TimeToString(lastContact,TIME_SECONDS):"none yet - add this address to Allow WebRequest"),
       "\nAuto Trade ",autoInfo,

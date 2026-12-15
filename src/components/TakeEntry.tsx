@@ -40,7 +40,7 @@ export function TakeEntry({ market, direction }: { market: Market; direction: "B
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogContent className="border-gold/30">
         <AlertDialogHeader><AlertDialogTitle className="font-display text-3xl">{direction} {market}?</AlertDialogTitle>
-          <AlertDialogDescription>Your MT5 bot uses 0.01 lot at the signal entry: a market order when the quote matches, otherwise a valid Buy/Sell Limit. It sets TP for USD 1 profit, has no SL, and force-closes at USD 2 loss. Real money is at risk.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogDescription>Your MT5 bot uses 0.01 lot at the signal entry: market when the quote matches, otherwise Buy/Sell Limit, or Buy/Sell Stop on the opposite side. TP targets USD 1 profit, there is no SL, and the bot force-closes at USD 2 loss. Real money is at risk.</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="btn-gold" onClick={() => void send()}>Yes, take entry</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

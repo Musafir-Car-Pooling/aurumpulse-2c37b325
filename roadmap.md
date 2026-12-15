@@ -1,9 +1,9 @@
 # Market alerts
 
 ## Simple signal-price bridge
-- [ ] Carry each notification's entry price and validity to Bridge EA v23.
-- [ ] Use a same-price market order or a valid Buy/Sell Limit, fixed 0.01 lot, broker TP for USD 1 profit, no SL, and forced USD 2 loss close.
-- [ ] Update downloads and entry explanations, run app/bridge rule tests, and deliver the versioned EA.
+- [x] Carry each notification's entry price and validity to Bridge EA v23.
+- [x] Use a same-price market order, otherwise Buy/Sell Limit or opposite-side Buy/Sell Stop, fixed 0.01 lot, broker TP for USD 1 profit, no SL, and forced USD 2 loss close.
+- [x] Update downloads and entry explanations, run app/bridge rule tests, and deliver the versioned EA.
 - [ ] Compile Bridge v23 and verify market/limit execution on MT5 demo — MetaEditor and a broker terminal are unavailable here.
 
 ## Bridge loss learning revision
