@@ -47,3 +47,8 @@
 - [x] Replace managed scanner with a Netlify scheduled function and document deployment settings.
 - [x] Verify Firebase Firestore connection, saved selection and bridge protocol without placing live trades.
 - [ ] Verify deployed Netlify and MT5 execution — requires redeployment and a broker terminal.
+
+## Saved signals keep going down
+- [x] Cut storage reads/writes from bot check-ins and screen refreshes (daily allowance was exhausted); health check now reports `quota`.
+- [ ] Netlify site still reports `missing` — owner must add FIREBASE_SERVICE_ACCOUNT_JSON in Netlify and redeploy.
+- [ ] Publish the Lovable site so it gets the lighter refresh too.

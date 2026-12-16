@@ -77,9 +77,9 @@ function Index() {
       }
       seen.current = new Set(next.alerts.map(a => a.id));
       setBoard(next); setErr(""); setClock(Date.now());
-    } catch { setErr("Saved market updates are unavailable. Signal Now can still check a market."); }
+    } catch (e) { setErr(e instanceof Error && e.message.includes("(429)") ? "Today's storage allowance is used up, so saved market updates are paused until it resets. Signal Now may not save either." : "Saved market updates are unavailable. Signal Now can still check a market."); }
   },[readBoard]);
-  useEffect(() => { if (!allowed) return; void refresh(); const id = setInterval(() => {void refresh();},15000); return () => clearInterval(id); },[refresh,allowed]);
+  useEffect(() => { if (!allowed) return; void refresh(); const id = setInterval(() => { if (!document.hidden) void refresh(); },30000); return () => clearInterval(id); },[refresh,allowed]);
   useEffect(() => { const id=setInterval(() => setClock(Date.now()),1000); return () => clearInterval(id); },[]);
   const go = async () => {
     const selected=market; setLoading(selected); setErr("");

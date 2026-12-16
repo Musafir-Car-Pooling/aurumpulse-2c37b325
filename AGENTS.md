@@ -28,3 +28,4 @@
 - The bridge EA default App URL and the Connect MT5 allowlist text use one fixed bridge address constant, not window.location.origin; MT5 must talk to a single host regardless of where the page is opened.
 - Bridge HTTP calls use a configurable multi-second timeout and retry only quick failures; the standalone host has cold starts and blocking retries would delay exits.
 - Queue auto orders once per saved BUY/SELL alert (alert id kept in the per-link market slot), never from other scan entries, and keep the bridge exit a single rule mirrored by notificationExit() in src/lib/mt5.ts; MT5 trades must match the notifications users see.
+- Keep storage reads inside the Firestore daily allowance: bot check-ins use the link's `pending` flag and short in-memory caches (no order search when idle, last_seen at most every 20s), the board is cached server-side, and screens poll at 20–30s only while visible; frequent polling exhausted the quota and took saved signals down.

@@ -12,7 +12,7 @@ export function AutoTradeControls() {
   const [link, setLink] = useState<Awaited<ReturnType<typeof getMt5Link>>>(null);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const load = useCallback(() => read().then(setLink).catch(() => setLink(null)), [read]);
-  useEffect(() => { void load(); const id = setInterval(() => void load(), 5000); return () => clearInterval(id); }, [load]);
+  useEffect(() => { void load(); const id = setInterval(() => { if (!document.hidden) void load(); }, 30000); return () => clearInterval(id); }, [load]);
   if (!link) return null;
   const selected = link.auto_markets.filter((m): m is Market => marketIds.some(id => id === m));
   const update = async (on: boolean, markets: Market[]) => {

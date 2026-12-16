@@ -39,14 +39,13 @@ export const refreshAutoTrade = createServerFn({ method: "POST" }).middleware([r
     const r = await scanAndSave(context.db, market, context.userId); queued += r.queued;
     results.push(`${market}: ${r.scan.result?.direction ?? r.scan.status}`);
   }
-  return { queued, online: !!link.last_seen && Date.now() - Date.parse(link.last_seen) < 30000, summary: `${results.join(" · ")}. ${queued} new entries queued.` };
+  return { queued, online: !!link.last_seen && Date.now() - Date.parse(link.last_seen) < 60000, summary: `${results.join(" · ")}. ${queued} new entries queued.` };
 });
 export const getBotStatus = createServerFn({ method: "GET" }).middleware([requireFirebaseAuth]).handler(async ({ context }) => {
   const link = await context.db.get<Link>(`mt5_links/${context.userId}`);
   const market = link?.auto_markets[0] ?? "XAUUSD";
   const scan = await context.db.get<SavedScan>(`market_scans/${market}`);
   const r = scan?.result;
-  const recent = await context.db.list<Order>("trade_orders", { parent: `mt5_links/${context.userId}`, order: "created_at", descending: true, limit: 100 });
   return { market, status: scan?.status ?? "unavailable", scannedAt: scan?.scanned_at ?? null, trend: r?.direction ?? "WAIT", trendConf: r?.confidence ?? 0,
-    scalp: r?.scalp?.direction ?? "WAIT", scalpConf: r?.scalp?.confidence ?? 0, retracement: !!r?.scalp?.retracement, reasons: r?.scalp?.reasons ?? [], session: r?.scalp?.session ?? "", setup: r?.scalp?.kind ?? "", orders: recent.filter(o => o.market === market && o.source === "auto").slice(0, 3).map(({ direction, lot, status, error, created_at }) => ({ direction, lot, status, error, created_at })) };
+    scalp: r?.scalp?.direction ?? "WAIT", scalpConf: r?.scalp?.confidence ?? 0, retracement: !!r?.scalp?.retracement, reasons: r?.scalp?.reasons ?? [], session: r?.scalp?.session ?? "", setup: r?.scalp?.kind ?? "" };
 });

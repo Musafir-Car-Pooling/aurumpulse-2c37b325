@@ -27,12 +27,28 @@ export async function revokeKey(db: Firestore, userId: string) {
     t.delete(`mt5_links/${userId}`);
   });
 }
-export async function linkForKey(db: Firestore, key: string) {
-  const hash = await hashKey(key);
+// The storage plan has a daily read/write allowance and the bot asks every few seconds,
+// so answers that cannot have changed are remembered briefly instead of being read again.
+const IDLE_MS = 8000, LINK_MS = 10000, SEEN_MS = 20000, BOARD_MS = 20000;
+const keyOwners = new Map<string, string>(), idleUntil = new Map<string, number>(), linkCache = new Map<string, { link: Link; until: number }>();
+let boardCache: { value: Awaited<ReturnType<typeof readBoard>>; until: number } | undefined;
+export function clearReadCaches() { keyOwners.clear(); idleUntil.clear(); linkCache.clear(); boardCache = undefined; }
+async function ownerOf(db: Firestore, hash: string) {
+  const known = keyOwners.get(hash);
+  if (known) return known;
   const entry = await db.get<{ user_id: string }>(`mt5_keys/${hash}`);
-  if (!entry) return null;
-  const link = await db.get<Link>(`mt5_links/${entry.user_id}`);
-  return link?.key_hash === hash ? link : null;
+  if (entry) keyOwners.set(hash, entry.user_id);
+  return entry?.user_id ?? null;
+}
+export async function linkForKey(db: Firestore, key: string) {
+  const hash = await hashKey(key), cached = linkCache.get(hash);
+  if (cached && cached.until > Date.now()) return cached.link;
+  const userId = await ownerOf(db, hash);
+  if (!userId) return null;
+  const link = await db.get<Link>(`mt5_links/${userId}`);
+  if (link?.key_hash !== hash) { keyOwners.delete(hash); linkCache.delete(hash); return null; }
+  linkCache.set(hash, { link, until: Date.now() + LINK_MS });
+  return link;
 }
 export async function saveSettings(db: Firestore, userId: string, on: boolean, markets?: Market[]) {
   return db.transaction(async t => {
@@ -44,6 +60,7 @@ export async function saveSettings(db: Firestore, userId: string, on: boolean, m
     // Queueing and claiming read this same document in their transaction.
     // Changing it conflicts with concurrent claims, so disabled pairs cannot slip through.
     t.set(`mt5_links/${userId}`, { ...link, auto_trade: on, auto_markets: selected });
+    linkCache.delete(link.key_hash);
     return { on, markets: selected };
   });
 }
@@ -71,7 +88,7 @@ function slotPath(userId: string, market: Market) { return `auto_slots/${userId}
 export function orderPath(userId: string, orderId: string) { return `mt5_links/${userId}/trade_orders/${orderId}`; }
 /** Auto Trade follows notifications: one 0.01 order per saved BUY/SELL alert, per link and market. */
 export async function queueScan(db: Firestore, scan: Scan, userId?: string) {
-  if (!freshScan(scan) || !scan.result) return 0;
+  if (!freshScan(scan) || !scan.result || !canTrade(scan.result)) return 0;
   const s = scan.result;
   const entry = alertEntry(await db.get<SavedScan>(`market_scans/${scan.market}`));
   if (!entry || entry.direction !== s.direction) return 0;
@@ -87,7 +104,8 @@ export async function queueScan(db: Firestore, scan: Scan, userId?: string) {
       t.set(orderPath(link.user_id, order.id), order);
       t.set(slotPath(link.user_id, scan.market), { id: order.id, alert_id: entry.id });
       // Write the link even if settings do not change: serialize claims/queue/settings.
-      t.set(`mt5_links/${link.user_id}`, link);
+      t.set(`mt5_links/${link.user_id}`, { ...link, pending: true });
+      idleUntil.delete(link.key_hash);
       return 1;
     });
   }
@@ -102,7 +120,8 @@ export async function manualOrder(db: Firestore, userId: string, market: Market)
     const link = await t.get<Link>(`mt5_links/${userId}`);
     if (!link) throw new Error("MT5_NOT_CONNECTED");
     t.set(orderPath(userId, order.id), order);
-    t.set(`mt5_links/${userId}`, link);
+    t.set(`mt5_links/${userId}`, { ...link, pending: true });
+    idleUntil.delete(link.key_hash);
   });
   return { id: order.id, direction: order.direction };
 }
@@ -113,25 +132,36 @@ async function transactionLink(t: Transaction, hash: string) {
   if (!link || link.key_hash !== hash) throw new Error("INVALID_KEY");
   return link;
 }
+/** The bot's check-in. An idle link costs one read; orders are only searched when one is waiting. */
 export async function claimOrder(db: Firestore, key: string): Promise<Order | null> {
-  const hash = await hashKey(key);
-  return db.transaction(async t => {
-    const link = await transactionLink(t, hash);
-    const pending = await t.list<Order>("trade_orders", { parent: `mt5_links/${link.user_id}`, order: "created_at", descending: true, limit: 200 });
+  const hash = await hashKey(key), started = Date.now();
+  if ((idleUntil.get(hash) ?? 0) > started) return null;
+  const userId = await ownerOf(db, hash);
+  if (!userId) throw new Error("INVALID_KEY");
+  const order = await db.transaction(async t => {
+    const link = await t.get<Link>(`mt5_links/${userId}`);
+    if (!link || link.key_hash !== hash) { keyOwners.delete(hash); throw new Error("INVALID_KEY"); }
     const now = new Date().toISOString();
+    if (link.pending === false) {
+      if (!link.last_seen || started - Date.parse(link.last_seen) >= SEEN_MS) t.set(`mt5_links/${userId}`, { ...link, last_seen: now });
+      return null;
+    }
+    const pending = await t.list<Order>("trade_orders", { parent: `mt5_links/${userId}`, field: "status", value: "pending" });
     const rows = pending.filter(o => o.status === "pending").sort((a, b) => a.created_at.localeCompare(b.created_at));
-    let chosen: Order | null = null;
+    let chosen: Order | null = null, waiting = false;
     for (const o of rows) {
       if (isStale(o.created_at) || o.created_at < link.created_at || !marketIds.includes(o.market) || !canTrade({ direction: o.direction, validUntil: String(o.signal['validUntil'] ?? "") }) || (o.source === "auto" && (!link.auto_trade || !link.auto_markets.includes(o.market)))) {
-        t.set(orderPath(link.user_id, o.id), { ...o, status: "expired", done_at: now, error: "Expired signal, disabled pair or replaced connection" });
+        t.set(orderPath(userId, o.id), { ...o, status: "expired", done_at: now, error: "Expired signal, disabled pair or replaced connection" });
       } else if (!chosen) {
         chosen = { ...o, status: "sent" };
-        t.set(orderPath(link.user_id, o.id), chosen);
-      }
+        t.set(orderPath(userId, o.id), chosen);
+      } else waiting = true;
     }
-    t.set(`mt5_links/${link.user_id}`, { ...link, last_seen: now });
+    t.set(`mt5_links/${userId}`, { ...link, last_seen: now, pending: waiting });
     return chosen;
   });
+  if (!order) idleUntil.set(hash, started + IDLE_MS);
+  return order;
 }
 export async function reportOrder(db: Firestore, key: string, data: { id: string; ok: boolean; ticket?: string; price?: number; error?: string }) {
   const hash = await hashKey(key);
@@ -143,14 +173,22 @@ export async function reportOrder(db: Firestore, key: string, data: { id: string
     t.set(orderPath(link.user_id, order.id), { ...order, status: data.ok ? "executed" : "failed", ticket: data.ticket ?? null, price: data.price ?? null, error: data.error ?? null, done_at: new Date().toISOString() });
   });
 }
-export async function board(db: Firestore) {
-  const [scans, alerts] = await Promise.all([db.list<SavedScan>("market_scans"), db.list<Alert>("signal_alerts", { order: "created_at", descending: true, limit: 30 })]);
+async function readBoard(db: Firestore) {
+  const [scans, alerts] = await Promise.all([db.list<SavedScan>("market_scans"), db.list<Alert>("signal_alerts", { order: "created_at", descending: true, limit: 12 })]);
   // Only public market data leaves this function; never keys, owners or recipients.
   return { scans: scans.filter(s => marketIds.includes(s.market)).map(({ market, result, status, scanned_at, error }) => ({ market, result, status, scanned_at, error })), alerts: alerts.filter(a => marketIds.includes(a.market)) };
+}
+/** Public market data only, shared by every signed-in reader for a few seconds. */
+export async function board(db: Firestore) {
+  if (boardCache && boardCache.until > Date.now()) return boardCache.value;
+  const value = await readBoard(db);
+  boardCache = { value, until: Date.now() + BOARD_MS };
+  return value;
 }
 export async function scanAndSave(db: Firestore, market: Market, userId?: string) {
   const scan = await scanMarket(market);
   await recordScan(db, scan);
+  boardCache = undefined;
   const queued = await queueScan(db, scan, userId);
   return { scan, queued };
 }

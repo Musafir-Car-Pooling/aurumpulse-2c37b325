@@ -31,9 +31,10 @@ function Mt5Page() {
   const [orders, setOrders] = useState<Awaited<ReturnType<typeof listMt5Orders>>>([]);
   const [key, setKey] = useState(""), [msg, setMsg] = useState("");
   const load = useCallback(async () => { try { const [l, o, b] = await Promise.all([readLink(), list(), readStatus().catch(() => null)]); setLink(l); setOrders(o); setBot(b); } catch { /* signed out */ } }, [readLink, list, readStatus]);
-  useEffect(() => { if (!user) return; void load(); const id = setInterval(() => void load(), 5000); return () => clearInterval(id); }, [user, load]);
-  const online = !!link?.last_seen && Date.now() - new Date(link.last_seen).getTime() < 30000;
+  useEffect(() => { if (!user) return; void load(); const id = setInterval(() => { if (!document.hidden) void load(); }, 20000); return () => clearInterval(id); }, [user, load]);
+  const online = !!link?.last_seen && Date.now() - new Date(link.last_seen).getTime() < 60000;
   const origin = BRIDGE_URL;
+  const autoOrders = orders.filter(o => o.market === bot?.market && o.source === "auto").slice(0, 3);
 
   return <main className="min-h-screen bg-background px-5 py-8 text-foreground">
     <div className="mx-auto max-w-xl space-y-5">
@@ -59,7 +60,7 @@ function Mt5Page() {
           <p>Retracement / scalp (5m): <span className={bot.scalp === "BUY" ? "text-bull" : bot.scalp === "SELL" ? "text-bear" : "text-muted-foreground"}>{bot.scalp} {bot.scalpConf ? `${bot.scalpConf}%` : ""}</span>{bot.retracement && <span className="text-gold"> · against trend</span>}</p>
           {bot.reasons.length > 0 && <p className="text-xs text-muted-foreground">{bot.reasons.slice(0, 6).join(" · ")}</p>}
           {bot.status !== "ready" && <p className="text-xs text-bear">Market feed: {bot.status} — no auto entries right now.</p>}
-          <div className="space-y-1 pt-1">{bot.orders.length === 0 ? <p className="text-xs text-muted-foreground">No auto entries yet.</p> : bot.orders.map(o => <p key={o.created_at} className="text-xs"><span className={o.direction === "BUY" ? "text-bull" : "text-bear"}>{o.direction}</span> {o.lot} · {o.status}{o.error ? ` — wajah: ${o.error}` : ""} · {ago(o.created_at)}</p>)}</div>
+          <div className="space-y-1 pt-1">{autoOrders.length === 0 ? <p className="text-xs text-muted-foreground">No auto entries yet.</p> : autoOrders.map(o => <p key={o.created_at} className="text-xs"><span className={o.direction === "BUY" ? "text-bull" : "text-bear"}>{o.direction}</span> {o.lot} · {o.status}{o.error ? ` — wajah: ${o.error}` : ""} · {ago(o.created_at)}</p>)}</div>
         </section>}
         <section className="rounded-xl border border-border bg-card p-5 text-sm leading-relaxed">
           <p className="font-semibold">Setup (one time)</p>
