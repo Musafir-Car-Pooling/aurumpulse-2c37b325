@@ -106,3 +106,15 @@ export function alertEntry<T extends SavedAlert>(saved: T | null | undefined, no
   if (!canTrade({ direction: saved.alert_direction ?? "", validUntil: saved.alert_until ?? "" }, now)) return null;
   return { id: saved.alert_id, direction: saved.alert_direction as "BUY" | "SELL", saved };
 }
+
+/** Bridge v24 gold scalper: the direction the bot may keep entering while the app's signal lasts. `DIR|confidence|validUntilUnix`. */
+export function scalpLine(r: ScanResult, now = Date.now()) {
+  const valid = r?.validUntil ? Date.parse(r.validUntil) : NaN;
+  if (!r || !Number.isFinite(valid) || valid <= now || r.scalp?.session === "rollover") return "WAIT|0|0";
+  const sc = r.scalp;
+  let dir = "WAIT", confidence = 0;
+  if (r.direction === "BUY" || r.direction === "SELL") { dir = r.direction; confidence = r.confidence ?? 0; }
+  // The main signal is WAIT: follow the app's 5-minute scalp setup only when it is strong.
+  else if (sc && (sc.direction === "BUY" || sc.direction === "SELL") && sc.confidence >= 65) { dir = sc.direction; confidence = sc.confidence; }
+  return `${dir}|${confidence}|${dir === "WAIT" ? 0 : Math.floor(valid / 1000)}`;
+}

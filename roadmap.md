@@ -52,3 +52,8 @@
 - [x] Cut storage reads/writes from bot check-ins and screen refreshes (daily allowance was exhausted); health check now reports `quota`.
 - [ ] Netlify site still reports `missing` — owner must add FIREBASE_SERVICE_ACCOUNT_JSON in Netlify and redeploy.
 - [ ] Publish the Lovable site so it gets the lighter refresh too.
+
+## Bridge v24 XAUUSD scalper
+- [x] Fix "could not calculate a USD 1 TP" rejections (sub-cent tick profit) and enter without TP as a fallback.
+- [x] Scalper re-enters XAUUSD on the app's live signal; connected bot keeps the market scanned.
+- [ ] Publish the Lovable site so the bot's new signal address is live, then compile v24 and run on MT5 demo — needs the owner's terminal.

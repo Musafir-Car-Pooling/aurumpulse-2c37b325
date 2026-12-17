@@ -192,6 +192,19 @@ export async function scanAndSave(db: Firestore, market: Market, userId?: string
   const queued = await queueScan(db, scan, userId);
   return { scan, queued };
 }
+const SCAN_FRESH_MS = 50000;
+const scanning = new Map<Market, Promise<Scan>>();
+/** The saved scan, re-scanned (with alerts and auto orders) when older than ~50s. One scan per market at a time. */
+export async function liveScan(db: Firestore, market: Market, now = Date.now()): Promise<Scan | null> {
+  const saved = await db.get<SavedScan>(`market_scans/${market}`);
+  if (saved && now - Date.parse(saved.scanned_at) < SCAN_FRESH_MS) return saved;
+  let run = scanning.get(market);
+  if (!run) {
+    run = scanAndSave(db, market).then(r => r.scan).finally(() => scanning.delete(market));
+    scanning.set(market, run);
+  }
+  try { return await run; } catch { return saved; }
+}
 export async function scanAll(db: Firestore) {
   const lease = crypto.randomUUID();
   const acquired = await db.transaction(async t => {
