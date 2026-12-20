@@ -12,7 +12,7 @@ import { PLANS, planIds } from "@/lib/plans";
 import { MARKETS, marketIds, price, type Market } from "@/lib/markets";
 import type { Scan } from "@/lib/market-data";
 import { TakeEntry } from "@/components/TakeEntry";
-import { AutoTradeControls } from "@/components/AutoTradeControls";
+import { OpenTrades } from "@/components/OpenTrades";
 import { BrandLogo } from "@/components/BrandLogo";
 import { InstallApp } from "@/components/InstallApp";
 import { getFreeBoard, getFreeSignal, getPremiumMode } from "@/lib/public.functions";
@@ -119,7 +119,7 @@ function Index() {
       </div>
       <div className="mt-5 flex items-center gap-2 text-xs text-muted-foreground"><Radio className={`size-4 shrink-0 ${running ? 'text-bull' : 'text-gold'}`}/><span>{running ? `Scanning · updated ${fmt(latest ?? '')}` : 'Always-on scanner awaiting activation'}{latest && !running ? ` · last update ${fmt(latest)}` : ''}</span></div>
       <Button onClick={go} disabled={loading!==null} className="btn-gold mt-5 h-16 w-full rounded-lg font-display text-2xl"><RefreshCw className={loading===market ? 'animate-spin motion-reduce:animate-none' : ''}/>{loading===market ? 'Scanning market…' : 'Signal Now'}</Button>
-      {signedIn && <div className="mt-5"><AutoTradeControls /></div>}
+      {signedIn && <OpenTrades />}
       {err && <p role="alert" className="mt-4 text-sm text-bear">{err}</p>}
       {notice && <div role="status" className="mt-4 border-l-2 border-gold pl-3 text-sm">{notice}</div>}
       {scan && !s && <section className="mt-7 border-y border-border py-6"><p className="font-display text-4xl text-gold">{scan.status === 'closed' ? 'MARKET CLOSED' : scan.status === 'stale' ? 'DELAYED DATA' : 'UNAVAILABLE'}</p><p className="mt-2 text-sm text-muted-foreground">{scan.error}</p><p className="mt-2 text-xs text-muted-foreground">Checked {fmt(scan.scanned_at)}</p></section>}

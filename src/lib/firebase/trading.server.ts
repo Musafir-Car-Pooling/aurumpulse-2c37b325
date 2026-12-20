@@ -1,5 +1,5 @@
 import { Firestore, type Transaction } from "./firestore.server";
-import type { Alert, Link, Order, Profile, SavedScan } from "./models";
+import type { Alert, Link, Order, Position, PositionsDoc, Profile, SavedScan } from "./models";
 import { marketIds, type Market } from "../markets";
 import { scanMarket, type Scan } from "../market-data";
 import { alertEntry, canTrade, hashKey, isStale, newKey } from "../mt5";
@@ -15,6 +15,7 @@ export async function createKey(db: Firestore, userId: string) {
   await db.transaction(async t => {
     const previous = await t.get<Link>(`mt5_links/${userId}`);
     if (previous) t.delete(`mt5_keys/${previous.key_hash}`);
+    t.delete(positionsPath(userId)); // trades reported by the previous connection
     t.set(`mt5_keys/${hash}`, { user_id: userId });
     t.set(`mt5_links/${userId}`, { user_id: userId, key_hash: hash, created_at: new Date().toISOString(), last_seen: null, auto_trade: previous?.auto_trade ?? false, auto_markets: previous?.auto_markets ?? ["XAUUSD"] });
   });
@@ -25,14 +26,16 @@ export async function revokeKey(db: Firestore, userId: string) {
     const link = await t.get<Link>(`mt5_links/${userId}`);
     if (link) t.delete(`mt5_keys/${link.key_hash}`);
     t.delete(`mt5_links/${userId}`);
+    t.delete(positionsPath(userId));
   });
 }
 // The storage plan has a daily read/write allowance and the bot asks every few seconds,
 // so answers that cannot have changed are remembered briefly instead of being read again.
-const IDLE_MS = 8000, LINK_MS = 10000, SEEN_MS = 20000, BOARD_MS = 20000;
+const IDLE_MS = 8000, LINK_MS = 10000, SEEN_MS = 20000, BOARD_MS = 20000, POSITIONS_MS = 20000;
 const keyOwners = new Map<string, string>(), idleUntil = new Map<string, number>(), linkCache = new Map<string, { link: Link; until: number }>();
 let boardCache: { value: Awaited<ReturnType<typeof readBoard>>; until: number } | undefined;
-export function clearReadCaches() { keyOwners.clear(); idleUntil.clear(); linkCache.clear(); boardCache = undefined; }
+const positionsSaved = new Map<string, { tickets: string; at: number }>();
+export function clearReadCaches() { keyOwners.clear(); idleUntil.clear(); linkCache.clear(); positionsSaved.clear(); boardCache = undefined; }
 async function ownerOf(db: Firestore, hash: string) {
   const known = keyOwners.get(hash);
   if (known) return known;
@@ -132,8 +135,38 @@ async function transactionLink(t: Transaction, hash: string) {
   if (!link || link.key_hash !== hash) throw new Error("INVALID_KEY");
   return link;
 }
+function positionsPath(userId: string) { return `mt5_positions/${userId}`; }
+/** The bot's open trades for the dashboard. Saved at once when the set of trades changes, otherwise at most every 20s. */
+export async function savePositions(db: Firestore, key: string, positions: Position[], now = Date.now()) {
+  const hash = await hashKey(key), tickets = positions.map(p => p.ticket).sort().join(",");
+  const last = positionsSaved.get(hash);
+  if (last && last.tickets === tickets && now - last.at < POSITIONS_MS) return false;
+  const link = await linkForKey(db, key);
+  if (!link) throw new Error("INVALID_KEY");
+  const state: PositionsDoc = { user_id: link.user_id, positions, updated_at: new Date(now).toISOString() };
+  await db.set(positionsPath(link.user_id), state);
+  positionsSaved.set(hash, { tickets, at: now });
+  return true;
+}
+export async function readPositions(db: Firestore, userId: string) {
+  const state = await db.get<PositionsDoc>(positionsPath(userId));
+  if (state) return { linked: true, positions: state.positions, updated_at: state.updated_at as string | null };
+  return { linked: !!(await db.get<Link>(`mt5_links/${userId}`)), positions: [] as Position[], updated_at: null as string | null };
+}
+/** The owner closes a trade from the dashboard: only a trade their own bot reported can be asked for. */
+export async function requestClose(db: Firestore, userId: string, ticket: string) {
+  return db.transaction(async t => {
+    const link = await t.get<Link>(`mt5_links/${userId}`);
+    if (!link) throw new Error("MT5_NOT_CONNECTED");
+    const state = await t.get<PositionsDoc>(positionsPath(userId));
+    if (!state?.positions.some(p => p.ticket === ticket)) throw new Error("POSITION_NOT_FOUND");
+    t.set(`mt5_links/${userId}`, { ...link, close: [...new Set([...(link.close ?? []), ticket])].slice(-20) });
+    idleUntil.delete(link.key_hash); linkCache.delete(link.key_hash);
+    return { ok: true };
+  });
+}
 /** The bot's check-in. An idle link costs one read; orders are only searched when one is waiting. */
-export async function claimOrder(db: Firestore, key: string): Promise<Order | null> {
+export async function claimOrder(db: Firestore, key: string, withClose = false): Promise<Order | { close: string[] } | null> {
   const hash = await hashKey(key), started = Date.now();
   if ((idleUntil.get(hash) ?? 0) > started) return null;
   const userId = await ownerOf(db, hash);
@@ -142,6 +175,11 @@ export async function claimOrder(db: Firestore, key: string): Promise<Order | nu
     const link = await t.get<Link>(`mt5_links/${userId}`);
     if (!link || link.key_hash !== hash) { keyOwners.delete(hash); throw new Error("INVALID_KEY"); }
     const now = new Date().toISOString();
+    // Dashboard close requests go out first and exactly once; older bots never receive them.
+    if (withClose && link.close?.length) {
+      t.set(`mt5_links/${userId}`, { ...link, close: [], last_seen: now });
+      return { close: link.close };
+    }
     if (link.pending === false) {
       if (!link.last_seen || started - Date.parse(link.last_seen) >= SEEN_MS) t.set(`mt5_links/${userId}`, { ...link, last_seen: now });
       return null;

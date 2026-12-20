@@ -49,3 +49,12 @@ export const getBotStatus = createServerFn({ method: "GET" }).middleware([requir
   return { market, status: scan?.status ?? "unavailable", scannedAt: scan?.scanned_at ?? null, trend: r?.direction ?? "WAIT", trendConf: r?.confidence ?? 0,
     scalp: r?.scalp?.direction ?? "WAIT", scalpConf: r?.scalp?.confidence ?? 0, retracement: !!r?.scalp?.retracement, reasons: r?.scalp?.reasons ?? [], session: r?.scalp?.session ?? "", setup: r?.scalp?.kind ?? "" };
 });
+export const getMt5Positions = createServerFn({ method: "GET" }).middleware([requireFirebaseAuth]).handler(async ({ context }) => {
+  const { readPositions } = await import("./firebase/trading.server");
+  return readPositions(context.db, context.userId);
+});
+export const closeMt5Position = createServerFn({ method: "POST" }).middleware([requireFirebaseAuth])
+  .inputValidator((i: unknown) => z.object({ ticket: z.string().regex(/^\d{1,20}$/) }).parse(i)).handler(async ({ data, context }) => {
+    const { requestClose } = await import("./firebase/trading.server");
+    return requestClose(context.db, context.userId, data.ticket);
+  });

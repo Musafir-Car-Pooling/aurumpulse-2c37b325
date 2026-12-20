@@ -20,6 +20,7 @@ import { Route as ApiPublicNowpaymentsRouteImport } from './routes/api/public/no
 import { Route as ApiPublicJobsScanMarketsRouteImport } from './routes/api/public/jobs/scan-markets'
 import { Route as ApiPublicMt5BridgeRouteImport } from './routes/api/public/mt5/bridge'
 import { Route as ApiPublicMt5PollRouteImport } from './routes/api/public/mt5/poll'
+import { Route as ApiPublicMt5PositionsRouteImport } from './routes/api/public/mt5/positions'
 import { Route as ApiPublicMt5ReportRouteImport } from './routes/api/public/mt5/report'
 import { Route as ApiPublicMt5SettingsRouteImport } from './routes/api/public/mt5/settings'
 import { Route as ApiPublicMt5SignalRouteImport } from './routes/api/public/mt5/signal'
@@ -80,6 +81,11 @@ const ApiPublicMt5PollRoute = ApiPublicMt5PollRouteImport.update({
   path: '/api/public/mt5/poll',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMt5PositionsRoute = ApiPublicMt5PositionsRouteImport.update({
+  id: '/api/public/mt5/positions',
+  path: '/api/public/mt5/positions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicMt5ReportRoute = ApiPublicMt5ReportRouteImport.update({
   id: '/api/public/mt5/report',
   path: '/api/public/mt5/report',
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/scan-markets': typeof ApiPublicJobsScanMarketsRoute
   '/api/public/mt5/bridge': typeof ApiPublicMt5BridgeRoute
   '/api/public/mt5/poll': typeof ApiPublicMt5PollRoute
+  '/api/public/mt5/positions': typeof ApiPublicMt5PositionsRoute
   '/api/public/mt5/report': typeof ApiPublicMt5ReportRoute
   '/api/public/mt5/settings': typeof ApiPublicMt5SettingsRoute
   '/api/public/mt5/signal': typeof ApiPublicMt5SignalRoute
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/scan-markets': typeof ApiPublicJobsScanMarketsRoute
   '/api/public/mt5/bridge': typeof ApiPublicMt5BridgeRoute
   '/api/public/mt5/poll': typeof ApiPublicMt5PollRoute
+  '/api/public/mt5/positions': typeof ApiPublicMt5PositionsRoute
   '/api/public/mt5/report': typeof ApiPublicMt5ReportRoute
   '/api/public/mt5/settings': typeof ApiPublicMt5SettingsRoute
   '/api/public/mt5/signal': typeof ApiPublicMt5SignalRoute
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/api/public/jobs/scan-markets': typeof ApiPublicJobsScanMarketsRoute
   '/api/public/mt5/bridge': typeof ApiPublicMt5BridgeRoute
   '/api/public/mt5/poll': typeof ApiPublicMt5PollRoute
+  '/api/public/mt5/positions': typeof ApiPublicMt5PositionsRoute
   '/api/public/mt5/report': typeof ApiPublicMt5ReportRoute
   '/api/public/mt5/settings': typeof ApiPublicMt5SettingsRoute
   '/api/public/mt5/signal': typeof ApiPublicMt5SignalRoute
@@ -159,6 +168,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/scan-markets'
     | '/api/public/mt5/bridge'
     | '/api/public/mt5/poll'
+    | '/api/public/mt5/positions'
     | '/api/public/mt5/report'
     | '/api/public/mt5/settings'
     | '/api/public/mt5/signal'
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/scan-markets'
     | '/api/public/mt5/bridge'
     | '/api/public/mt5/poll'
+    | '/api/public/mt5/positions'
     | '/api/public/mt5/report'
     | '/api/public/mt5/settings'
     | '/api/public/mt5/signal'
@@ -191,6 +202,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/scan-markets'
     | '/api/public/mt5/bridge'
     | '/api/public/mt5/poll'
+    | '/api/public/mt5/positions'
     | '/api/public/mt5/report'
     | '/api/public/mt5/settings'
     | '/api/public/mt5/signal'
@@ -208,6 +220,7 @@ export interface RootRouteChildren {
   ApiPublicJobsScanMarketsRoute: typeof ApiPublicJobsScanMarketsRoute
   ApiPublicMt5BridgeRoute: typeof ApiPublicMt5BridgeRoute
   ApiPublicMt5PollRoute: typeof ApiPublicMt5PollRoute
+  ApiPublicMt5PositionsRoute: typeof ApiPublicMt5PositionsRoute
   ApiPublicMt5ReportRoute: typeof ApiPublicMt5ReportRoute
   ApiPublicMt5SettingsRoute: typeof ApiPublicMt5SettingsRoute
   ApiPublicMt5SignalRoute: typeof ApiPublicMt5SignalRoute
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMt5PollRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/mt5/positions': {
+      id: '/api/public/mt5/positions'
+      path: '/api/public/mt5/positions'
+      fullPath: '/api/public/mt5/positions'
+      preLoaderRoute: typeof ApiPublicMt5PositionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/mt5/report': {
       id: '/api/public/mt5/report'
       path: '/api/public/mt5/report'
@@ -328,6 +348,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsScanMarketsRoute: ApiPublicJobsScanMarketsRoute,
   ApiPublicMt5BridgeRoute: ApiPublicMt5BridgeRoute,
   ApiPublicMt5PollRoute: ApiPublicMt5PollRoute,
+  ApiPublicMt5PositionsRoute: ApiPublicMt5PositionsRoute,
   ApiPublicMt5ReportRoute: ApiPublicMt5ReportRoute,
   ApiPublicMt5SettingsRoute: ApiPublicMt5SettingsRoute,
   ApiPublicMt5SignalRoute: ApiPublicMt5SignalRoute,

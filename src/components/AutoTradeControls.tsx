@@ -35,7 +35,7 @@ export function AutoTradeControls() {
       <div><p className="font-semibold">Auto trade</p><p className="text-xs text-muted-foreground">{link.auto_trade ? selected.join(" · ") : "Off — manual entries only"}</p></div>
       <Switch aria-label="Auto trade" checked={link.auto_trade} disabled={busy || !selected.length} onCheckedChange={on => void update(on, selected)} />
     </div>
-    <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-3">
       {marketIds.map(m => <label key={m} className="flex min-h-9 items-center gap-2 text-sm font-mono">
         <Checkbox aria-label={`Auto trade ${m}`} checked={selected.includes(m)} disabled={busy} onCheckedChange={checked => {
           const next = checked === true ? [...selected, m] : selected.filter(id => id !== m);

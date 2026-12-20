@@ -6,8 +6,9 @@ export const Route = createFileRoute("/api/public/mt5/poll")({ server: { handler
   try {
     const { Firestore } = await import("@/lib/firebase/firestore.server");
     const { claimOrder } = await import("@/lib/firebase/trading.server");
-    const order = await claimOrder(Firestore.fromSecret(process.env['FIREBASE_SERVICE_ACCOUNT_JSON']), key);
     const version = new URL(request.url).searchParams.get("v");
-    return new Response(order ? pollLine(order, version === "2", version === "3") : "NONE", { headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
+    // v5 (Bridge v25): the v3 order line, or `CLOSE|ticket,ticket` when the owner closed trades in the dashboard.
+    const order = await claimOrder(Firestore.fromSecret(process.env['FIREBASE_SERVICE_ACCOUNT_JSON']), key, version === "5");
+    return new Response(!order ? "NONE" : "close" in order ? `CLOSE|${order.close.join(",")}` : pollLine(order, version === "2", version === "3" || version === "5"), { headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
   } catch (e) { return new Response(e instanceof Error && e.message === "INVALID_KEY" ? "Unauthorized" : "Unavailable", { status: e instanceof Error && e.message === "INVALID_KEY" ? 401 : 503 }); }
 } } } });

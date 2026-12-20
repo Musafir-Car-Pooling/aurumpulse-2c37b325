@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { signOut as firebaseSignOut } from "firebase/auth";
 import { browserAuth } from "@/lib/firebase/browser";
 import { BrandLogo } from "@/components/BrandLogo";
+import { AutoTradeControls } from "@/components/AutoTradeControls";
 
 type Props = { email?: string; status: string; isAdmin: boolean; premium?: boolean; signedIn?: boolean };
 
@@ -42,9 +43,13 @@ export function AppMenu({ email, status, isAdmin, premium = true, signedIn = tru
           </div>
         </div>}
       </SheetHeader>
-      <nav className="flex-1 space-y-1 p-3">
-        {items.map(i => <Link key={i.to} to={i.to} className="flex h-12 items-center gap-3 rounded-xl px-4 text-sm hover:bg-muted" activeProps={{ className: "bg-muted text-gold" }} activeOptions={{ exact: true }}><i.icon className="h-5 w-5" />{i.label}</Link>)}
-      </nav>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <nav className="space-y-1 p-3">
+          {items.map(i => <Link key={i.to} to={i.to} className="flex h-12 items-center gap-3 rounded-xl px-4 text-sm hover:bg-muted" activeProps={{ className: "bg-muted text-gold" }} activeOptions={{ exact: true }}><i.icon className="h-5 w-5" />{i.label}</Link>)}
+        </nav>
+        {/* Auto trade lives here only; it shows once an MT5 bot is connected. */}
+        {signedIn && <div className="px-6 pb-4"><AutoTradeControls /></div>}
+      </div>
       <div className="border-t border-border p-3">
         {signedIn
           ? <button onClick={() => void signOut()} className="flex h-12 w-full items-center gap-3 rounded-xl px-4 text-sm text-bear hover:bg-muted"><LogOut className="h-5 w-5" />Sign out</button>

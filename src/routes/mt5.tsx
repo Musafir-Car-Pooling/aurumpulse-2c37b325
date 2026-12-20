@@ -5,7 +5,6 @@ import { Copy, Download, Plug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { AppMenu } from "@/components/AppMenu";
-import { AutoTradeControls } from "@/components/AutoTradeControls";
 import { createMt5Key, getBotStatus, getMt5Link, listMt5Orders, revokeMt5Key } from "@/lib/mt5.functions";
 
 export const Route = createFileRoute("/mt5")({
@@ -52,7 +51,6 @@ function Mt5Page() {
             {link && <Button variant="outline" onClick={async () => { await revoke(); setKey(""); setMsg("Disconnected."); void load(); }}>Disconnect</Button>}
           </div>
         </section>
-        {link && <AutoTradeControls />}
         {bot && <section className="card-glow space-y-2 rounded-xl p-5 text-sm">
           <p className="font-semibold">Bot status — {bot.market}</p>
           {bot.session && <p className="text-xs text-muted-foreground">Session: <span className="text-gold capitalize">{bot.session}</span> · Strategy: <span className="text-gold">{bot.setup}</span></p>}
@@ -65,11 +63,12 @@ function Mt5Page() {
         <section className="rounded-xl border border-border bg-card p-5 text-sm leading-relaxed">
           <p className="font-semibold">Setup (one time)</p>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
-            <li>Download the <span className="text-foreground">AurumPulse Bridge EA v24</span> and copy it into MT5 → File → Open Data Folder → MQL5/Experts.</li>
+            <li>Download the <span className="text-foreground">AurumPulse Bridge EA v25</span> and copy it into MT5 → File → Open Data Folder → MQL5/Experts.</li>
             <li>MT5 → Tools → Options → Expert Advisors → tick "Allow WebRequest" and add: <code className="break-all text-gold">{origin}</code></li>
             <li>Attach the EA to any chart, paste your connect key, keep App URL as the address above, and enable Algo Trading.</li>
+            <li>Open trades then appear on the home screen with their profit/loss and a Close button.</li>
           </ol>
-          <Button asChild variant="outline" className="mt-4 w-full"><a href="/api/public/mt5/bridge" download="AurumPulse_Bridge_EA_v24.mq5"><Download />Download Bridge EA v24</a></Button>
+          <Button asChild variant="outline" className="mt-4 w-full"><a href="/api/public/mt5/bridge" download="AurumPulse_Bridge_EA_v25.mq5"><Download />Download Bridge EA v25</a></Button>
           <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><Download className="h-3 w-3" />Then tap "Take entry now" under any BUY/SELL signal.</p>
         </section>
         <section className="divide-y divide-border rounded-xl border border-border bg-card">
