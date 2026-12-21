@@ -26,7 +26,7 @@ class V23Rules(unittest.TestCase):
         ]
         self.assertTrue(all(functions))
         constants = re.findall(r'const double (?:FIXED_LOT|PROFIT_TARGET_USD|LOSS_LIMIT_USD) = [^;]+;', SOURCE)
-        program = '#include <cassert>\n#include <cmath>\ntypedef unsigned long long ulong;\n#define MathAbs std::abs\n#define MathCeil std::ceil\n' + '\n'.join(constants + [f.group() for f in functions if f]) + '''
+        program = '#include <cassert>\n#include <cmath>\n#define MathAbs std::abs\n#define MathCeil std::ceil\n' + '\n'.join(constants + [f.group() for f in functions if f]) + '''
 int main(){
  assert(FIXED_LOT == 0.01);
  // Same quote = market; nearer side = Limit; opposite side = Stop.

@@ -57,3 +57,9 @@
 - [x] Fix "could not calculate a USD 1 TP" rejections (sub-cent tick profit) and enter without TP as a fallback.
 - [x] Scalper re-enters XAUUSD on the app's live signal; connected bot keeps the market scanned.
 - [ ] Publish the Lovable site so the bot's new signal address is live, then compile v24 and run on MT5 demo — needs the owner's terminal.
+
+## Dashboard open trades & side-menu auto trade (v25)
+- [x] Show MT5 open trades with live profit/loss and a Close button on the home dashboard.
+- [x] Move Auto Trade controls out of the home screen (and Connect MT5) into the side menu only.
+- [x] Bridge EA v25 reports open bot trades and executes dashboard Close requests.
+- [ ] Publish the Lovable site, compile v25 in MT5 and test live close on demo — needs the owner's terminal.
